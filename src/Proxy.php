@@ -25,6 +25,15 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 final class Proxy extends AbstractHandler
 {
+    private const STANDARD_HEADERS = [
+        'last-modified',
+        'expires',
+        'etag',
+        'cache-control',
+        'content-type',
+        'vary',
+    ];
+
     public function __construct(
         string $assetsPath,
         private readonly bool $checkAssets,
@@ -47,61 +56,18 @@ final class Proxy extends AbstractHandler
             throw new FileNotFoundException($file);
         }
 
-        $newResponse = new Response();
-
         try {
-            $queryParts = $options?->buildQuery(false) ?? '';
-
-            if (true === $this->signer->isCdnSigningEnabled()) {
-                $cdnSignature = $this->signer->signCdnRequest($file);
-                $signatureQuery = http_build_query($cdnSignature);
-                $queryParts = '' !== $queryParts ? $queryParts . '&' . $signatureQuery : $signatureQuery;
-            }
-
             $response = $this->client->request(
                 Request::METHOD_GET,
-                $this->cdnPhpUrl . $file . '?' . $queryParts,
+                $this->buildCdnUrl($file, $options),
                 [
                     'headers' => $headers,
                     'timeout' => 25,
                 ],
             );
 
-            $newResponse->setContent($response->getContent());
-
-            $standardHeaders = [
-                'last-modified',
-                'expires',
-                'etag',
-                'cache-control',
-                'content-type',
-                'vary',
-            ];
-
-            $responseHeaders = $response->getHeaders();
-
-            foreach ($standardHeaders as $header) {
-                if (false === \array_key_exists($header, $responseHeaders)) {
-                    continue;
-                }
-
-                $newResponse->headers->set($header, $responseHeaders[$header]);
-            }
-
-            foreach ($responseHeaders as $header => $values) {
-                if (true === str_starts_with($header, 'x-')
-                    || true === str_starts_with($header, 'cf-')
-                    || true === str_starts_with($header, 'access-control-')
-                ) {
-                    $newResponse->headers->set($header, $values);
-                }
-            }
-
-            if (null !== $this->corsAllowOrigin) {
-                $newResponse->headers->set('Access-Control-Allow-Origin', $this->corsAllowOrigin);
-            }
-
-            $newResponse->headers->set(AbstractSessionListener::NO_AUTO_CACHE_CONTROL_HEADER, 'true');
+            $newResponse = new Response($response->getContent());
+            $this->copyHeaders($response->getHeaders(), $newResponse);
         } catch (\Throwable $e) {
             if ($this->fallbackHandler instanceof FallbackHandlerInterface) {
                 return $this->fallbackHandler->response($file, $options, $headers);
@@ -115,6 +81,43 @@ final class Proxy extends AbstractHandler
         }
 
         return $newResponse;
+    }
+
+    private function buildCdnUrl(string $file, ?Options $options): string
+    {
+        $queryParts = $options?->buildQuery(false) ?? '';
+
+        if (true === $this->signer->isCdnSigningEnabled()) {
+            $signatureQuery = http_build_query($this->signer->signCdnRequest($file));
+            $queryParts = '' !== $queryParts ? $queryParts . '&' . $signatureQuery : $signatureQuery;
+        }
+
+        return $this->cdnPhpUrl . $file . '?' . $queryParts;
+    }
+
+    /** @param array<string, list<string>> $responseHeaders */
+    private function copyHeaders(array $responseHeaders, Response $newResponse): void
+    {
+        foreach (self::STANDARD_HEADERS as $header) {
+            if (true === \array_key_exists($header, $responseHeaders)) {
+                $newResponse->headers->set($header, $responseHeaders[$header]);
+            }
+        }
+
+        foreach ($responseHeaders as $header => $values) {
+            if (true === str_starts_with($header, 'x-')
+                || true === str_starts_with($header, 'cf-')
+                || true === str_starts_with($header, 'access-control-')
+            ) {
+                $newResponse->headers->set($header, $values);
+            }
+        }
+
+        if (null !== $this->corsAllowOrigin) {
+            $newResponse->headers->set('Access-Control-Allow-Origin', $this->corsAllowOrigin);
+        }
+
+        $newResponse->headers->set(AbstractSessionListener::NO_AUTO_CACHE_CONTROL_HEADER, 'true');
     }
 
     private function exists(string $file): bool

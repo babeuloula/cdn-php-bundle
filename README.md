@@ -102,4 +102,7 @@ make fixer
 
 # Execute PHPStan
 make analyse
+
+# Execute PHP Mess Detector
+make phpmd
 ```

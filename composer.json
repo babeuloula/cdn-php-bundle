@@ -36,6 +36,7 @@
         "babeuloula/phpunit-coverage-checker": "^1.0",
         "friendsofphp/php-cs-fixer": "^3.95",
         "intervention/image": "^3.9",
+        "phpmd/phpmd": "^3.0",
         "phpstan/phpstan": "^2.1",
         "phpstan/phpstan-deprecation-rules": "^2.0",
         "phpstan/phpstan-phpunit": "^2.0",
