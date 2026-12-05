@@ -6,16 +6,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ```bash
 make install    # Install Docker stack + Composer dependencies
-make check      # Run all checks (lint + analyse + security + test + coverage)
+make check      # Run all checks (lint + analyse + phpmd + security + test + coverage)
 make lint       # PHP-CS-Fixer (dry run) — same rules as cdn-php, PHP 8.2 migration set only
 make fixer      # Auto-fix code style with PHP-CS-Fixer
 make analyse    # PHPStan static analysis (level 8)
+make phpmd      # PHP Mess Detector (same ruleset as cdn-php, phpmd.yml)
 make security   # Audit dependencies for CVEs
 make test       # PHPUnit
 make shell      # Connect to PHP container
 ```
 
-Quality is enforced through PHPUnit tests, static analysis (PHPStan level 8) and code style (PHP-CS-Fixer).
+Quality is enforced through PHPUnit tests, static analysis (PHPStan level 8, PHPMD) and code style (PHP-CS-Fixer).
 
 ## Architecture
 

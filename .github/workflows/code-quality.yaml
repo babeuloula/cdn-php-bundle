@@ -50,6 +50,25 @@ jobs:
             -   name: PHP Stan
                 run: make analyse
 
+    phpmd:
+        runs-on: ubuntu-latest
+
+        steps:
+            -   name: Checkout
+                uses: actions/checkout@v7
+
+            -   name: Install PHP
+                uses: shivammathur/setup-php@v2
+                with:
+                    php-version: '8.2'
+                    coverage: none
+
+            -   name: Install composer dependencies
+                run: composer update --no-interaction --no-progress --prefer-dist
+
+            -   name: PHP Mess Detector
+                run: make phpmd
+
     security:
         runs-on: ubuntu-latest
 

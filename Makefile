@@ -44,7 +44,7 @@ cache:
 ## Code quality
 ##---------------------------------------------------------------------------
 
-check: lint analyse security test coverage
+check: lint analyse phpmd security test coverage
 
 lint: ## Execute PHP-CS-Fixer (dry run)
 lint: cache
@@ -57,6 +57,10 @@ fixer: cache
 analyse: ## Execute PHPStan
 analyse: cache
 	docker/exec vendor/bin/phpstan analyse --memory-limit=4G
+
+phpmd: ## Execute PHP Mess Detector
+phpmd: cache
+	docker/exec vendor/bin/phpmd analyze --format=ansi --ruleset=phpmd.yml src
 
 security: ## Check CVE for vendor dependencies
 security:
