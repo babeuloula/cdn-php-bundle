@@ -15,6 +15,7 @@ namespace BaBeuloula\CdnPhpBundle\FallbackHandler;
 
 use BaBeuloula\CdnPhpBundle\AbstractHandler;
 use BaBeuloula\CdnPhpBundle\Exception\FileNotFoundException;
+use BaBeuloula\CdnPhpBundle\ImageSignature;
 use BaBeuloula\CdnPhpBundle\Options;
 use Intervention\Image\ImageManager;
 use Intervention\Image\Interfaces\DriverInterface;
@@ -59,6 +60,11 @@ final class InterventionImageFallbackHandler extends AbstractHandler implements 
         $encodedImage = $this->cache->get(
             $cacheKey,
             function (ItemInterface $item) use ($options, $file, $formatKey): array {
+                // Only real images reach the image library (an uploaded `.jpg` can hold SVG or PostScript)
+                if (false === ImageSignature::isSupportedFile($this->assetsPath . $file)) {
+                    throw new FileNotFoundException($file);
+                }
+
                 try {
                     $image = $this->decode($this->assetsPath . $file);
                 } catch (\Throwable $e) {
