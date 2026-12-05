@@ -21,13 +21,13 @@ final class FetchAssetExceptionTest extends TestCase
     public function testAcceptsMessage(): void
     {
         $exception = new FetchAssetException('fetch failed');
-        self::assertSame('fetch failed', $exception->getMessage());
+        static::assertSame('fetch failed', $exception->getMessage());
     }
 
     public function testAcceptsPreviousException(): void
     {
         $previous = new \RuntimeException('original');
         $exception = new FetchAssetException('', 0, $previous);
-        self::assertSame($previous, $exception->getPrevious());
+        static::assertSame($previous, $exception->getPrevious());
     }
 }

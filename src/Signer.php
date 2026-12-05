@@ -24,7 +24,7 @@ final class Signer
 
     public function isEnabled(): bool
     {
-        return \strlen($this->getSecretKey()) > 0;
+        return '' !== $this->getSecretKey();
     }
 
     public function sign(Options $options): string
@@ -48,7 +48,7 @@ final class Signer
 
     public function isCdnSigningEnabled(): bool
     {
-        return \strlen($this->cdnSecretKey ?? '') > 0;
+        return ($this->cdnSecretKey ?? '') !== '';
     }
 
     /**
