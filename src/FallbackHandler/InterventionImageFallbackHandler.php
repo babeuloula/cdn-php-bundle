@@ -45,6 +45,7 @@ final class InterventionImageFallbackHandler extends AbstractHandler implements 
         $file = $this->normalizeFile($file);
 
         $formatKey = match (true) {
+            null !== $options?->format => \in_array($options->format, ['avif', 'webp'], true) ? $options->format : 'original',
             $this->supportsAvif($headers) => 'avif',
             $this->supportsWebp($headers) => 'webp',
             default => 'original',

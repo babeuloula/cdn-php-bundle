@@ -253,7 +253,7 @@ final class ProxyTest extends TestCase
 
         $this->makeProxy($client)->response('images/my photo#1.jpg');
 
-        static::assertSame(self::CDN_URL . 'images/my%20photo%231.jpg', $requestedUrl);
+        static::assertSame(self::CDN_URL . 'images/my%20photo%231.jpg?fm=jpg', $requestedUrl);
     }
 
     public function testCdnSignatureCoversTheEncodedPath(): void
@@ -297,6 +297,57 @@ final class ProxyTest extends TestCase
         static::assertSame('', (string) $response->getContent());
         static::assertSame('"abc"', $response->headers->get('etag'));
         static::assertContains('if-none-match: "abc"', $sentHeaders);
+    }
+
+    public function testFormatIsNegotiatedFromTheAcceptHeader(): void
+    {
+        $requestedUrl = '';
+        $client = new MockHttpClient(
+            static function (string $method, string $url) use (&$requestedUrl): MockResponse {
+                $requestedUrl = $url;
+
+                return new MockResponse('content', ['response_headers' => ['content-type' => ['image/avif']]]);
+            }
+        );
+
+        $response = $this->makeProxy($client)->response('image.jpg', new Options(200), ['accept' => 'image/avif,image/webp,*/*']);
+
+        static::assertSame(self::CDN_URL . 'image.jpg?w=200&fm=avif', $requestedUrl);
+        static::assertSame('Accept', $response->headers->get('Vary'));
+    }
+
+    public function testExplicitFormatIsSentAsIs(): void
+    {
+        $requestedUrl = '';
+        $client = new MockHttpClient(
+            static function (string $method, string $url) use (&$requestedUrl): MockResponse {
+                $requestedUrl = $url;
+
+                return new MockResponse('content');
+            }
+        );
+
+        $response = $this->makeProxy($client)->response('image.jpg', new Options(format: 'webp'), ['accept' => 'image/avif']);
+
+        static::assertSame(self::CDN_URL . 'image.jpg?fm=webp', $requestedUrl);
+        static::assertNull($response->headers->get('Vary'));
+    }
+
+    public function testFormatIsNotNegotiatedForStaticAssets(): void
+    {
+        $requestedUrl = '';
+        $client = new MockHttpClient(
+            static function (string $method, string $url) use (&$requestedUrl): MockResponse {
+                $requestedUrl = $url;
+
+                return new MockResponse('body{}');
+            }
+        );
+
+        $response = $this->makeProxy($client)->response('css/app.css', null, ['accept' => 'text/css,*/*']);
+
+        static::assertSame(self::CDN_URL . 'css/app.css', $requestedUrl);
+        static::assertNull($response->headers->get('Vary'));
     }
 
     public function testResponseWithOptionsBuildsQueryString(): void

@@ -51,6 +51,15 @@ final class InterventionImageFallbackHandlerTest extends TestCase
         static::assertStringEndsWith('.avif', $key);
     }
 
+    public function testExplicitFormatOverridesTheAcceptHeader(): void
+    {
+        $key = $this->makeCacheCapturingKey(['accept' => 'image/avif,image/webp'], new Options(format: 'webp'));
+        static::assertStringEndsWith('.webp', $key);
+
+        $key = $this->makeCacheCapturingKey(['accept' => 'image/avif,image/webp'], new Options(format: 'jpg'));
+        static::assertStringEndsWith('.original', $key);
+    }
+
     public function testCacheKeyIncludesFile(): void
     {
         $key = $this->makeCacheCapturingKey([]);

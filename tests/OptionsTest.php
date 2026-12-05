@@ -200,4 +200,24 @@ final class OptionsTest extends TestCase
         static::assertSame('abc', $new->version);
         static::assertSame(200, $new->width);
     }
+
+    public function testFormatIsReadFromFmOrFormatAndNormalized(): void
+    {
+        static::assertSame('webp', Options::fromArray(['fm' => 'WEBP'])->format);
+        static::assertSame('avif', Options::fromArray(['format' => 'avif'])->format);
+        static::assertNull(Options::fromArray(['fm' => 'bmp'])->format);
+        static::assertNull(Options::fromArray([])->format);
+    }
+
+    public function testFormatIsPartOfTheQuery(): void
+    {
+        static::assertSame('w=100&fm=avif', (new Options(100, format: 'avif'))->buildQuery());
+    }
+
+    public function testWithFormatKeepsTheOtherOptions(): void
+    {
+        $options = (new Options(100, 50, version: '2'))->withFormat('webp');
+
+        static::assertSame(['w' => 100, 'h' => 50, 'v' => '2', 'fm' => 'webp'], $options->toArray());
+    }
 }

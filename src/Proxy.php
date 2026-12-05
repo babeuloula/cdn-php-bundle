@@ -25,6 +25,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 final class Proxy extends AbstractHandler
 {
+    private const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'heic'];
+
     private const STANDARD_HEADERS = [
         'last-modified',
         'expires',
@@ -56,10 +58,13 @@ final class Proxy extends AbstractHandler
             throw new FileNotFoundException($file);
         }
 
+        $cdnOptions = $this->resolveCdnOptions($file, $options, $headers);
+        $negotiateFormat = $cdnOptions !== $options;
+
         try {
             $response = $this->client->request(
                 Request::METHOD_GET,
-                $this->buildCdnUrl($file, $options),
+                $this->buildCdnUrl($file, $cdnOptions),
                 [
                     'headers' => $headers,
                     'timeout' => 25,
@@ -71,6 +76,10 @@ final class Proxy extends AbstractHandler
                 ? new Response(null, Response::HTTP_NOT_MODIFIED)
                 : new Response($response->getContent());
             $this->copyHeaders($response->getHeaders(false), $newResponse);
+            if (true === $negotiateFormat) {
+                // The application URL is the same for every format
+                $newResponse->setVary('Accept', false);
+            }
         } catch (\Throwable $e) {
             if ($this->fallbackHandler instanceof FallbackHandlerInterface) {
                 return $this->fallbackHandler->response($file, $options, $headers);
@@ -84,6 +93,38 @@ final class Proxy extends AbstractHandler
         }
 
         return $newResponse;
+    }
+
+    /**
+     * Without an explicit format, pick it from the Accept header and send it as `fm`: the CDN URL is then different
+     * for each format, so a cache in front of the CDN (e.g. Cloudflare) cannot mix them up.
+     *
+     * @param array<string, mixed> $headers
+     */
+    private function resolveCdnOptions(string $file, ?Options $options, array $headers): ?Options
+    {
+        if (null !== $options?->format || false === $this->isImage($file)) {
+            return $options;
+        }
+
+        return ($options ?? new Options())->withFormat($this->formatFromAccept($headers));
+    }
+
+    private function isImage(string $file): bool
+    {
+        return true === \in_array(strtolower(pathinfo($file, \PATHINFO_EXTENSION)), self::IMAGE_EXTENSIONS, true);
+    }
+
+    /** @param array<string, mixed> $headers */
+    private function formatFromAccept(array $headers): string
+    {
+        $accept = \is_string($headers['accept'] ?? null) ? $headers['accept'] : '';
+
+        return match (true) {
+            str_contains($accept, 'image/avif') => 'avif',
+            str_contains($accept, 'image/webp') => 'webp',
+            default => 'jpg',
+        };
     }
 
     private function buildCdnUrl(string $file, ?Options $options): string
