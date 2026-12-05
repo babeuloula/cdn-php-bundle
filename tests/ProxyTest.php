@@ -27,6 +27,7 @@ use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\EventListener\AbstractSessionListener;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -61,6 +62,14 @@ final class ProxyTest extends TestCase
         yield 'unsupported media type' => [415];
     }
 
+    private static function content(Response $response): string
+    {
+        ob_start();
+        $response->sendContent();
+
+        return (string) ob_get_clean();
+    }
+
     public function testResponseFetchesCdnAndCopiesWhitelistedHeaders(): void
     {
         $client = new MockHttpClient(
@@ -89,15 +98,18 @@ final class ProxyTest extends TestCase
         $response = $this->makeProxy($client)->response('image.jpg');
 
         static::assertSame(200, $response->getStatusCode());
-        static::assertSame('img-content', $response->getContent());
+        static::assertInstanceOf(StreamedResponse::class, $response);
+        static::assertSame('img-content', self::content($response));
         static::assertSame('image/jpeg', $response->headers->get('content-type'));
         static::assertStringContainsString('max-age=3600', (string) $response->headers->get('cache-control'));
         static::assertSame('"abc123"', $response->headers->get('etag'));
         static::assertSame('nosniff', $response->headers->get('x-content-type-options'));
         static::assertSame('#ff0000', $response->headers->get('x-dominant-color'));
-        static::assertSame('custom-value', $response->headers->get('x-custom-header'));
-        static::assertSame('HIT', $response->headers->get('cf-cache-status'));
-        static::assertSame('abc123-CDG', $response->headers->get('cf-ray'));
+        // Any other header of the CDN is dropped
+        static::assertFalse($response->headers->has('x-custom-header'));
+        static::assertFalse($response->headers->has('cf-cache-status'));
+        static::assertFalse($response->headers->has('cf-ray'));
+        static::assertFalse($response->headers->has('content-length'));
     }
 
     public function testResponseSetsNoCacheControlHeader(): void
@@ -124,7 +136,7 @@ final class ProxyTest extends TestCase
         static::assertFalse($response->headers->has('server'));
     }
 
-    public function testResponseForwardsAllXPrefixedHeaders(): void
+    public function testResponseDropsUnknownXPrefixedHeaders(): void
     {
         $client = new MockHttpClient(
             new MockResponse(
@@ -137,10 +149,10 @@ final class ProxyTest extends TestCase
 
         $response = $this->makeProxy($client)->response('image.jpg');
 
-        static::assertSame('my-value', $response->headers->get('x-my-custom'));
+        static::assertFalse($response->headers->has('x-my-custom'));
     }
 
-    public function testResponseForwardsAccessControlHeadersFromCdn(): void
+    public function testResponseNeverForwardsAccessControlHeadersFromCdn(): void
     {
         $client = new MockHttpClient(
             new MockResponse(
@@ -156,8 +168,8 @@ final class ProxyTest extends TestCase
 
         $response = $this->makeProxy($client, corsAllowOrigin: null)->response('font.woff2');
 
-        static::assertSame('https://example.com', $response->headers->get('access-control-allow-origin'));
-        static::assertSame('Content-Length', $response->headers->get('access-control-expose-headers'));
+        static::assertFalse($response->headers->has('access-control-allow-origin'));
+        static::assertFalse($response->headers->has('access-control-expose-headers'));
     }
 
     public function testResponseSetsCorsAllowOriginWhenConfigured(): void
@@ -167,6 +179,7 @@ final class ProxyTest extends TestCase
         $response = $this->makeProxy($client, corsAllowOrigin: '*')->response('font.woff2');
 
         static::assertSame('*', $response->headers->get('access-control-allow-origin'));
+        static::assertSame('X-Dominant-Color', $response->headers->get('access-control-expose-headers'));
     }
 
     public function testResponseDoesNotSetCorsHeaderWhenCorsAllowOriginIsNull(): void
@@ -192,7 +205,7 @@ final class ProxyTest extends TestCase
         static::assertSame('*', $response->headers->get('access-control-allow-origin'));
     }
 
-    public function testResponseForwardsAllCfPrefixedHeaders(): void
+    public function testResponseDropsCfPrefixedHeaders(): void
     {
         $client = new MockHttpClient(
             new MockResponse(
@@ -208,8 +221,8 @@ final class ProxyTest extends TestCase
 
         $response = $this->makeProxy($client)->response('image.jpg');
 
-        static::assertSame('MISS', $response->headers->get('cf-cache-status'));
-        static::assertSame('xyz789-LHR', $response->headers->get('cf-ray'));
+        static::assertFalse($response->headers->has('cf-cache-status'));
+        static::assertFalse($response->headers->has('cf-ray'));
     }
 
     public function testResponseNormalizesFileStrippingLeadingSlash(): void
@@ -427,7 +440,7 @@ final class ProxyTest extends TestCase
         static::assertStringContainsString('sig=', $requestedUrl);
     }
 
-    public function testHttpTimeoutIs25(): void
+    public function testHttpTimeoutIsConfigurable(): void
     {
         $capturedOptions = [];
         $client = new MockHttpClient(
@@ -440,8 +453,10 @@ final class ProxyTest extends TestCase
         );
 
         $this->makeProxy($client)->response('image.jpg');
+        static::assertSame(10.0, $capturedOptions['timeout']);
 
-        static::assertSame(25.0, $capturedOptions['timeout']);
+        $this->makeProxy($client, timeout: 3)->response('image.jpg');
+        static::assertSame(3.0, $capturedOptions['timeout']);
     }
 
     #[DataProvider('cdnUnavailableProvider')]
@@ -546,6 +561,7 @@ final class ProxyTest extends TestCase
         ?Signer $signer = null,
         ?string $corsAllowOrigin = '*',
         bool $encryptedParameters = false,
+        int $timeout = 10,
     ): Proxy {
         return new Proxy(
             self::ASSETS_PATH,
@@ -557,6 +573,7 @@ final class ProxyTest extends TestCase
             $corsAllowOrigin,
             $fallback,
             $encryptedParameters,
+            $timeout,
         );
     }
 }
