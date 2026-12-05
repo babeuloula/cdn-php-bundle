@@ -39,28 +39,28 @@ final class SignerTest extends TestCase
         $signer = new Signer('my-secret');
         $options = new Options(200, 100);
 
-        static::assertSame($signer->calcSignature($options), $signer->calcSignature($options));
+        static::assertSame($signer->calcSignature($options, 'a.jpg'), $signer->calcSignature($options, '/a.jpg'));
     }
 
     public function testCalcSignatureMatchesExpectedHmac(): void
     {
         $signer = new Signer('my-secret');
         $options = new Options(200, 100);
-        $expected = hash_hmac('sha256', $options->buildQuery(false), 'my-secret');
+        $expected = hash_hmac('sha256', 'images/a.jpg?' . $options->buildQuery(false), 'my-secret');
 
-        static::assertSame($expected, $signer->calcSignature($options));
+        static::assertSame($expected, $signer->calcSignature($options, 'images/a.jpg'));
     }
 
     public function testSignWithDisabledSignerReturnsRawQuery(): void
     {
-        $query = (new Signer(null))->sign(new Options(200));
+        $query = (new Signer(null))->sign(new Options(200), 'a.jpg');
         static::assertStringNotContainsString('signature=', $query);
         static::assertSame('w=200', $query);
     }
 
     public function testSignWithEnabledSignerAddsSignature(): void
     {
-        $query = (new Signer('key'))->sign(new Options(200));
+        $query = (new Signer('key'))->sign(new Options(200), 'a.jpg');
         static::assertStringContainsString('signature=', $query);
     }
 
@@ -68,10 +68,12 @@ final class SignerTest extends TestCase
     {
         $signer = new Signer('key');
         $options = new Options(200, 100);
-        $signature = $signer->calcSignature($options);
+        $signature = $signer->calcSignature($options, 'a.jpg');
         $signed = new Options(200, 100, signature: $signature);
 
-        static::assertTrue($signer->isValid($signed));
+        static::assertTrue($signer->isValid($signed, 'a.jpg'));
+        // The same signature is not valid for another file
+        static::assertFalse($signer->isValid($signed, 'b.jpg'));
     }
 
     public function testIsValidReturnsFalseForWrongSignature(): void
@@ -79,7 +81,7 @@ final class SignerTest extends TestCase
         $signer = new Signer('key');
         $options = new Options(200, 100, signature: 'wrong-signature');
 
-        static::assertFalse($signer->isValid($options));
+        static::assertFalse($signer->isValid($options, 'a.jpg'));
     }
 
     public function testIsCdnSigningEnabledWithNull(): void
@@ -173,14 +175,14 @@ final class SignerTest extends TestCase
     {
         $options = new Options(200);
         // HMAC with an empty key: anyone could compute it
-        $signed = new Options(200, signature: hash_hmac('sha256', $options->buildQuery(false), ''));
+        $signed = new Options(200, signature: hash_hmac('sha256', 'a.jpg?' . $options->buildQuery(false), ''));
 
-        static::assertFalse((new Signer(null))->isValid($signed));
-        static::assertFalse((new Signer(''))->isValid($signed));
+        static::assertFalse((new Signer(null))->isValid($signed, 'a.jpg'));
+        static::assertFalse((new Signer(''))->isValid($signed, 'a.jpg'));
     }
 
     public function testIsValidIsFalseWithoutSignature(): void
     {
-        static::assertFalse((new Signer('key'))->isValid(new Options(200)));
+        static::assertFalse((new Signer('key'))->isValid(new Options(200), 'a.jpg'));
     }
 }

@@ -33,10 +33,13 @@ final class Signer
         return '' !== $this->getSecretKey();
     }
 
-    public function sign(Options $options): string
+    /**
+     * @param string $file the file of the URL (route parameter): a signature is only valid for this file
+     */
+    public function sign(Options $options, string $file): string
     {
         if (true === $this->isEnabled()) {
-            $options = $options->setSignature($this->calcSignature($options));
+            $options = $options->setSignature($this->calcSignature($options, $file));
         }
 
         return $options->buildQuery();
@@ -45,18 +48,22 @@ final class Signer
     /**
      * Never valid without a secret key: an HMAC with an empty key can be computed by anyone.
      */
-    public function isValid(Options $options): bool
+    public function isValid(Options $options, string $file): bool
     {
         if (false === $this->isEnabled() || false === $options->hasSignature()) {
             return false;
         }
 
-        return hash_equals($this->calcSignature($options), (string) $options->signature);
+        return hash_equals($this->calcSignature($options, $file), (string) $options->signature);
     }
 
-    public function calcSignature(Options $options): string
+    /**
+     * HMAC-SHA256 of `<file>?<query without signature>`: the file is signed too, so that a signature obtained for one
+     * image cannot be reused on another one.
+     */
+    public function calcSignature(Options $options, string $file): string
     {
-        return hash_hmac('sha256', $options->buildQuery(false), $this->getSecretKey());
+        return hash_hmac('sha256', ltrim($file, '/') . '?' . $options->buildQuery(false), $this->getSecretKey());
     }
 
     public function isCdnSigningEnabled(): bool
