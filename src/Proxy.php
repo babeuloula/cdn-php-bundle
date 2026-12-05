@@ -85,14 +85,17 @@ final class Proxy extends AbstractHandler
 
     private function buildCdnUrl(string $file, ?Options $options): string
     {
+        // Encode each segment: `#`, `?`, spaces… in a file name must stay in the path
+        $path = implode('/', array_map(rawurlencode(...), explode('/', $file)));
         $queryParts = $options?->buildQuery(false) ?? '';
 
         if (true === $this->signer->isCdnSigningEnabled()) {
-            $signatureQuery = http_build_query($this->signer->signCdnRequest($file));
+            // The CDN verifies the URL it receives, i.e. the encoded path
+            $signatureQuery = http_build_query($this->signer->signCdnRequest($path));
             $queryParts = '' !== $queryParts ? $queryParts . '&' . $signatureQuery : $signatureQuery;
         }
 
-        return $this->cdnPhpUrl . $file . '?' . $queryParts;
+        return $this->cdnPhpUrl . $path . ('' !== $queryParts ? '?' . $queryParts : '');
     }
 
     /** @param array<string, list<string>> $responseHeaders */

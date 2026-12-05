@@ -240,6 +240,46 @@ final class ProxyTest extends TestCase
         $this->makeProxy($client, checkAssets: false)->response('image.jpg');
     }
 
+    public function testCdnUrlEncodesThePathAndHasNoEmptyQuery(): void
+    {
+        $requestedUrl = '';
+        $client = new MockHttpClient(
+            static function (string $method, string $url) use (&$requestedUrl): MockResponse {
+                $requestedUrl = $url;
+
+                return new MockResponse('content');
+            }
+        );
+
+        $this->makeProxy($client)->response('images/my photo#1.jpg');
+
+        static::assertSame(self::CDN_URL . 'images/my%20photo%231.jpg', $requestedUrl);
+    }
+
+    public function testCdnSignatureCoversTheEncodedPath(): void
+    {
+        $requestedUrl = '';
+        $client = new MockHttpClient(
+            static function (string $method, string $url) use (&$requestedUrl): MockResponse {
+                $requestedUrl = $url;
+
+                return new MockResponse('content');
+            }
+        );
+
+        $signer = new Signer(null, 'test-cdn-secret', 3600, 'http://cdn.example.com/example.com/');
+        $proxy = new Proxy(self::ASSETS_PATH, false, $this->filesystem, $client, 'http://cdn.example.com/example.com/', $signer);
+        $proxy->response('my photo.jpg');
+
+        parse_str((string) parse_url($requestedUrl, \PHP_URL_QUERY), $query);
+        $expires = $query['expires'] ?? '';
+        static::assertIsString($expires);
+        static::assertSame(
+            hash_hmac('sha256', 'https://example.com/my%20photo.jpg:' . $expires, 'test-cdn-secret'),
+            $query['sig'] ?? null,
+        );
+    }
+
     public function testResponseWithOptionsBuildsQueryString(): void
     {
         $requestedUrl = '';
