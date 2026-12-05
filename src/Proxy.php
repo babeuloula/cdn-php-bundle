@@ -63,7 +63,7 @@ final class Proxy extends AbstractHandler
     {
         $options = Options::fromArray($request->query->all());
 
-        if (true === $this->encryptedParameters && false === $this->signer->isValid($options)) {
+        if (true === $this->encryptedParameters && false === $this->signer->isValid($options, $file)) {
             throw new AccessDeniedHttpException('Invalid or missing signature.');
         }
 

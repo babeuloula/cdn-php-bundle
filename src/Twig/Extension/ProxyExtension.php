@@ -44,7 +44,7 @@ final class ProxyExtension extends AbstractExtension
     {
         $options = Options::fromArray($options);
         $useEncrypter = $enableEncrypter ?? $this->encryptedParameters;
-        $query = true === $useEncrypter ? $this->signer->sign($options) : $options->buildQuery();
+        $query = true === $useEncrypter ? $this->signer->sign($options, $file) : $options->buildQuery();
         $queryParams = '' !== $query ? '?' . $query : '';
 
         return $this->router->generate(

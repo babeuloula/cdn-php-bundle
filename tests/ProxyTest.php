@@ -497,7 +497,7 @@ final class ProxyTest extends TestCase
         $signer = new Signer('app-secret');
         $proxy = $this->makeProxy($client, signer: $signer, encryptedParameters: true);
 
-        $query = $signer->sign(new Options(300));
+        $query = $signer->sign(new Options(300), 'image.jpg');
         static::assertSame(200, $proxy->handleRequest(Request::create('/cdn/image.jpg?' . $query), 'image.jpg')->getStatusCode());
 
         $this->expectException(AccessDeniedHttpException::class);

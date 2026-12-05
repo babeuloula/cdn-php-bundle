@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace BaBeuloula\CdnPhpBundle\Tests\Twig\Extension;
 
+use BaBeuloula\CdnPhpBundle\Options;
 use BaBeuloula\CdnPhpBundle\Signer;
 use BaBeuloula\CdnPhpBundle\Twig\Extension\ProxyExtension;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -106,6 +107,18 @@ final class ProxyExtensionTest extends TestCase
         )->cdnPhp('image.jpg', ['w' => 200]);
 
         static::assertStringContainsString('signature=', $url);
+    }
+
+    public function testSignatureOfTheGeneratedUrlIsValidForItsFileOnly(): void
+    {
+        $signer = new Signer('test-secret');
+        $url = $this->makeExtension(encryptedParameters: true, signer: $signer)->cdnPhp('/images/a.jpg', ['w' => 200]);
+
+        parse_str((string) parse_url($url, \PHP_URL_QUERY), $query);
+        $options = Options::fromArray($query);
+
+        static::assertTrue($signer->isValid($options, 'images/a.jpg'));
+        static::assertFalse($signer->isValid($options, 'images/b.jpg'));
     }
 
     public function testCdnPhpWithEncryptionDisabledNoSignature(): void
