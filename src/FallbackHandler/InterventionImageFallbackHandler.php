@@ -51,9 +51,9 @@ final class InterventionImageFallbackHandler extends AbstractHandler implements 
             default => 'original',
         };
 
-        $safeFile = (string) preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', $file);
+        // Hash of the file: replacing its special characters would give `a/b.jpg` and `a_b.jpg` the same key
         $optionsPart = null !== $options ? '_' . sha1($options->buildQuery(false)) : '';
-        $cacheKey = $safeFile . $optionsPart . '.' . $formatKey;
+        $cacheKey = 'cdn_php_' . sha1($file) . $optionsPart . '.' . $formatKey;
 
         /** @var array{content: string, mimetype: string} $encodedImage */
         $encodedImage = $this->cache->get(
