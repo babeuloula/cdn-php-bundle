@@ -52,8 +52,13 @@ cdn_php:
                              # Must match the SIGNATURE_SECRET environment variable set on the CDN PHP instance.
                              # Algorithm: HMAC-SHA256(imageUrl:expires, cdn_secret_key).
                              # Leave null if CDN PHP runs without SIGNATURE_SECRET.
-        cdn_expires_ttl: 3600 # Validity duration (in seconds) of CDN request signatures.
-                              # Only used when cdn_secret_key is set. Default: 3600 (1 hour).
+        cdn_expires_ttl: 3600 # Validity window (in seconds) of CDN request signatures.
+                              # `expires` is rounded to the end of the next window, so a signed CDN URL stays the
+                              # same for a whole window (caches in front of CDN PHP can serve it) and is valid for
+                              # one to two windows. Only used when cdn_secret_key is set. Default: 3600 (1 hour).
+        cdn_aliases: {} # Required when proxy.url uses a CDN alias (e.g. https://cdn.example.com/_ex_/):
+                        # the alias target, as configured in the CDN SOURCES, e.g. { ex: 'example.com/secret' }.
+                        # The CDN signs the resolved source URL, so the bundle needs it to sign requests.
     twig:
         route_name: 'mandatory' # the route to the controller that displays the assets
         route_parameter: 'mandatory' # the route parameter name

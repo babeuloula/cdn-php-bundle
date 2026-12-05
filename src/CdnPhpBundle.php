@@ -42,7 +42,12 @@ class CdnPhpBundle extends AbstractBundle
                     ->children()
                         ->scalarNode('secret_key')->defaultNull()->end()
                         ->scalarNode('cdn_secret_key')->defaultNull()->end()
-                        ->integerNode('cdn_expires_ttl')->defaultValue(3600)->end()
+                        ->integerNode('cdn_expires_ttl')->defaultValue(3600)->min(1)->end()
+                        ->arrayNode('cdn_aliases')
+                            ->info('CDN aliases used in proxy.url (alias => domain[/path]), as configured in the CDN SOURCES')
+                            ->useAttributeAsKey('alias')
+                            ->scalarPrototype()->end()
+                        ->end()
                     ->end()
                 ->end() // encrypter
                 ->arrayNode('twig')->isRequired()
@@ -73,7 +78,9 @@ class CdnPhpBundle extends AbstractBundle
                 ->public()
                 ->arg('$secretKey', $config['encrypter']['secret_key'])
                 ->arg('$cdnSecretKey', $config['encrypter']['cdn_secret_key'])
-                ->arg('$cdnExpiresTtl', $config['encrypter']['cdn_expires_ttl']);
+                ->arg('$cdnExpiresTtl', $config['encrypter']['cdn_expires_ttl'])
+                ->arg('$cdnPhpUrl', $config['proxy']['url'])
+                ->arg('$cdnAliases', $config['encrypter']['cdn_aliases']);
 
         $container->services()
             ->get(ProxyExtension::class)

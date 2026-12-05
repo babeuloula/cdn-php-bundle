@@ -15,10 +15,16 @@ namespace BaBeuloula\CdnPhpBundle;
 
 final class Signer
 {
+    /**
+     * @param string $cdnPhpUrl base URL of the CDN requests (`proxy.url`), e.g. `https://cdn.example.com/example.com/`
+     * @param array<string, string> $cdnAliases CDN aliases used in `proxy.url` (alias => `domain[/path]`), as in the CDN `SOURCES`
+     */
     public function __construct(
         private readonly ?string $secretKey = null,
         private readonly ?string $cdnSecretKey = null,
         private readonly int $cdnExpiresTtl = 3600,
+        private readonly string $cdnPhpUrl = '',
+        private readonly array $cdnAliases = [],
     ) {
     }
 
@@ -53,21 +59,47 @@ final class Signer
 
     /**
      * Generates expires + sig parameters for a CDN PHP request.
-     * Replicates the URL normalization of UriDecoder::getUri() so the
-     * computed imageUrl matches what the CDN will use for verification.
+     *
+     * The CDN signs the source URL it resolves from the request path (`UriDecoder`), so the same URL is rebuilt here
+     * from `proxy.url` + file. `expires` is rounded to the end of the next TTL window: the CDN URL stays the same for
+     * a whole window, so caches in front of the CDN (e.g. Cloudflare) can serve it, and it is always valid for at
+     * least one TTL.
      *
      * @return array{expires: int, sig: string}
      */
     public function signCdnRequest(string $file): array
     {
-        $path = ltrim($file, '/');
-        $path = str_replace(['www.', 'http://', 'http:/', 'https://', 'https:/'], '', $path);
-        $imageUrl = 'https://' . $path;
-
-        $expires = time() + $this->cdnExpiresTtl;
-        $sig = hash_hmac('sha256', $imageUrl . ':' . $expires, (string) $this->cdnSecretKey);
+        $ttl = max(1, $this->cdnExpiresTtl);
+        $expires = (intdiv(time(), $ttl) + 2) * $ttl;
+        $sig = hash_hmac('sha256', $this->resolveSourceUrl($file) . ':' . $expires, (string) $this->cdnSecretKey);
 
         return ['expires' => $expires, 'sig' => $sig];
+    }
+
+    /**
+     * Same normalisation as cdn-php `UriDecoder::getUri()`: alias in the first segment, then scheme and `www.` at the
+     * start only.
+     */
+    public function resolveSourceUrl(string $file): string
+    {
+        $basePath = trim((string) parse_url($this->cdnPhpUrl, \PHP_URL_PATH), '/');
+        $path = ltrim(('' !== $basePath ? $basePath . '/' : '') . ltrim($file, '/'), '/');
+
+        if (true === str_starts_with($path, '_')) {
+            $segment = explode('/', $path)[0];
+            $alias = trim($segment, '_');
+
+            if (false === \array_key_exists($alias, $this->cdnAliases)) {
+                throw new \LogicException(\sprintf('The CDN alias "%s" used in "%s" is not defined in "cdn_php.encrypter.cdn_aliases": requests cannot be signed.', $alias, $this->cdnPhpUrl));
+            }
+
+            $path = $this->cdnAliases[$alias] . substr($path, \strlen($segment));
+        }
+
+        $path = (string) preg_replace('#^https?:/{1,2}#i', '', $path);
+        $path = (string) preg_replace('#^www\.#i', '', $path);
+
+        return 'https://' . $path;
     }
 
     private function getSecretKey(): string
