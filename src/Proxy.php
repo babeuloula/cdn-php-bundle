@@ -19,6 +19,7 @@ use BaBeuloula\CdnPhpBundle\FallbackHandler\FallbackHandlerInterface;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\EventListener\AbstractSessionListener;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -26,18 +27,23 @@ use Symfony\Contracts\HttpClient\Exception\ClientExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\ServerExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
+use Symfony\Contracts\HttpClient\ResponseInterface;
 
 final class Proxy extends AbstractHandler
 {
     private const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'heic'];
 
-    private const STANDARD_HEADERS = [
+    /** Response headers of the CDN that are passed to the browser (any other header is dropped) */
+    private const FORWARDED_HEADERS = [
         'last-modified',
         'expires',
         'etag',
         'cache-control',
         'content-type',
         'vary',
+        'content-security-policy',
+        'x-content-type-options',
+        'x-dominant-color',
     ];
 
     public function __construct(
@@ -50,6 +56,7 @@ final class Proxy extends AbstractHandler
         private readonly ?string $corsAllowOrigin = null,
         private readonly ?FallbackHandlerInterface $fallbackHandler = null,
         private readonly bool $encryptedParameters = false,
+        private readonly int $timeout = 10,
     ) {
         parent::__construct($assetsPath);
     }
@@ -118,14 +125,15 @@ final class Proxy extends AbstractHandler
             $this->buildCdnUrl($file, $cdnOptions),
             [
                 'headers' => $headers,
-                'timeout' => 25,
+                'timeout' => $this->timeout,
             ],
         );
 
-        // 304 is a 3xx: getContent() would throw, and there is no body to copy
+        // 304 is a 3xx: there is no body to copy. Otherwise getHeaders() throws for 4xx and 5xx before anything is
+        // sent, so that the caller can still fall back
         $newResponse = Response::HTTP_NOT_MODIFIED === $response->getStatusCode()
             ? new Response(null, Response::HTTP_NOT_MODIFIED)
-            : new Response($response->getContent());
+            : $this->streamedResponse($response);
         $this->copyHeaders($response->getHeaders(false), $newResponse);
         if ($cdnOptions !== $options) {
             // The format was negotiated on Accept: the application URL is the same for every format
@@ -183,26 +191,37 @@ final class Proxy extends AbstractHandler
         return $this->cdnPhpUrl . $path . ('' !== $queryParts ? '?' . $queryParts : '');
     }
 
+    /**
+     * The body is sent to the browser as it arrives instead of being held in memory.
+     */
+    private function streamedResponse(ResponseInterface $response): StreamedResponse
+    {
+        $response->getHeaders();
+        $client = $this->client;
+
+        return new StreamedResponse(
+            static function () use ($client, $response): void {
+                foreach ($client->stream($response) as $chunk) {
+                    echo $chunk->getContent();
+                    flush();
+                }
+            },
+        );
+    }
+
     /** @param array<string, list<string>> $responseHeaders */
     private function copyHeaders(array $responseHeaders, Response $newResponse): void
     {
-        foreach (self::STANDARD_HEADERS as $header) {
+        foreach (self::FORWARDED_HEADERS as $header) {
             if (true === \array_key_exists($header, $responseHeaders)) {
                 $newResponse->headers->set($header, $responseHeaders[$header]);
             }
         }
 
-        foreach ($responseHeaders as $header => $values) {
-            if (true === str_starts_with($header, 'x-')
-                || true === str_starts_with($header, 'cf-')
-                || true === str_starts_with($header, 'access-control-')
-            ) {
-                $newResponse->headers->set($header, $values);
-            }
-        }
-
+        // CORS only comes from the bundle configuration, never from the CDN response
         if (null !== $this->corsAllowOrigin) {
             $newResponse->headers->set('Access-Control-Allow-Origin', $this->corsAllowOrigin);
+            $newResponse->headers->set('Access-Control-Expose-Headers', 'X-Dominant-Color');
         }
 
         $newResponse->headers->set(AbstractSessionListener::NO_AUTO_CACHE_CONTROL_HEADER, 'true');

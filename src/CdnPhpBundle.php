@@ -36,6 +36,9 @@ class CdnPhpBundle extends AbstractBundle
                         ->booleanNode('check_assets')->defaultTrue()->end()
                         ->booleanNode('encrypted_parameters')->defaultFalse()->end()
                         ->scalarNode('cors_allow_origin')->defaultValue('*')->end()
+                        ->integerNode('timeout')->defaultValue(10)->min(1)
+                            ->info('Seconds to wait for CDN PHP: a slow CDN holds a PHP worker of your application meanwhile')
+                        ->end()
                     ->end()
                 ->end() // proxy
                 ->arrayNode('encrypter')->addDefaultsIfNotSet()
@@ -77,7 +80,8 @@ class CdnPhpBundle extends AbstractBundle
                 ->arg('$checkAssets', $config['proxy']['check_assets'])
                 ->arg('$cdnPhpUrl', $config['proxy']['url'])
                 ->arg('$corsAllowOrigin', $config['proxy']['cors_allow_origin'])
-                ->arg('$encryptedParameters', $config['proxy']['encrypted_parameters']);
+                ->arg('$encryptedParameters', $config['proxy']['encrypted_parameters'])
+                ->arg('$timeout', $config['proxy']['timeout']);
 
         $container->services()
             ->get(Signer::class)
