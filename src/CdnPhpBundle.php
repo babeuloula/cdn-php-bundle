@@ -51,8 +51,7 @@ class CdnPhpBundle extends AbstractBundle
                         ->scalarNode('route_parameter')->isRequired()->end()
                     ->end()
                 ->end() // twig
-            ->end()
-        ;
+            ->end();
     }
 
     /** @param array<string, mixed> $config */
@@ -67,22 +66,19 @@ class CdnPhpBundle extends AbstractBundle
                 ->arg('$assetsPath', $config['proxy']['assets_path'])
                 ->arg('$checkAssets', $config['proxy']['check_assets'])
                 ->arg('$cdnPhpUrl', $config['proxy']['url'])
-                ->arg('$corsAllowOrigin', $config['proxy']['cors_allow_origin'])
-        ;
+                ->arg('$corsAllowOrigin', $config['proxy']['cors_allow_origin']);
 
         $container->services()
             ->get(Signer::class)
                 ->public()
                 ->arg('$secretKey', $config['encrypter']['secret_key'])
                 ->arg('$cdnSecretKey', $config['encrypter']['cdn_secret_key'])
-                ->arg('$cdnExpiresTtl', $config['encrypter']['cdn_expires_ttl'])
-        ;
+                ->arg('$cdnExpiresTtl', $config['encrypter']['cdn_expires_ttl']);
 
         $container->services()
             ->get(ProxyExtension::class)
                 ->arg('$routeName', $config['twig']['route_name'])
                 ->arg('$routeParameter', $config['twig']['route_parameter'])
-                ->arg('$encryptedParameters', $config['proxy']['encrypted_parameters'])
-        ;
+                ->arg('$encryptedParameters', $config['proxy']['encrypted_parameters']);
     }
 }

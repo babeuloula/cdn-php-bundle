@@ -21,13 +21,13 @@ final class FileNotFoundExceptionTest extends TestCase
     public function testAcceptsMessage(): void
     {
         $exception = new FileNotFoundException('file not found');
-        self::assertSame('file not found', $exception->getMessage());
+        static::assertSame('file not found', $exception->getMessage());
     }
 
     public function testAcceptsPreviousException(): void
     {
         $previous = new \RuntimeException('original');
         $exception = new FileNotFoundException('', 0, $previous);
-        self::assertSame($previous, $exception->getPrevious());
+        static::assertSame($previous, $exception->getPrevious());
     }
 }

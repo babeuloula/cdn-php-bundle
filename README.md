@@ -94,10 +94,10 @@ If you want to execute some commands through Docker, just use `docker/exec your_
 # Run all tests
 make check
 
-# Execute PHPCS
+# Check the code style (PHP-CS-Fixer, dry run)
 make lint
 
-# Execute PHPCS fixer
+# Fix the code style (PHP-CS-Fixer)
 make fixer
 
 # Execute PHPStan

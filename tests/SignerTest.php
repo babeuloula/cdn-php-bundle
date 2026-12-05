@@ -21,17 +21,17 @@ final class SignerTest extends TestCase
 {
     public function testIsEnabledWithNull(): void
     {
-        self::assertFalse((new Signer(null))->isEnabled());
+        static::assertFalse((new Signer(null))->isEnabled());
     }
 
     public function testIsEnabledWithEmptyString(): void
     {
-        self::assertFalse((new Signer(''))->isEnabled());
+        static::assertFalse((new Signer(''))->isEnabled());
     }
 
     public function testIsEnabledWithKey(): void
     {
-        self::assertTrue((new Signer('secret'))->isEnabled());
+        static::assertTrue((new Signer('secret'))->isEnabled());
     }
 
     public function testCalcSignatureIsDeterministic(): void
@@ -39,7 +39,7 @@ final class SignerTest extends TestCase
         $signer = new Signer('my-secret');
         $options = new Options(200, 100);
 
-        self::assertSame($signer->calcSignature($options), $signer->calcSignature($options));
+        static::assertSame($signer->calcSignature($options), $signer->calcSignature($options));
     }
 
     public function testCalcSignatureMatchesExpectedHmac(): void
@@ -48,20 +48,20 @@ final class SignerTest extends TestCase
         $options = new Options(200, 100);
         $expected = hash_hmac('sha256', $options->buildQuery(false), 'my-secret');
 
-        self::assertSame($expected, $signer->calcSignature($options));
+        static::assertSame($expected, $signer->calcSignature($options));
     }
 
     public function testSignWithDisabledSignerReturnsRawQuery(): void
     {
         $query = (new Signer(null))->sign(new Options(200));
-        self::assertStringNotContainsString('signature=', $query);
-        self::assertSame('w=200', $query);
+        static::assertStringNotContainsString('signature=', $query);
+        static::assertSame('w=200', $query);
     }
 
     public function testSignWithEnabledSignerAddsSignature(): void
     {
         $query = (new Signer('key'))->sign(new Options(200));
-        self::assertStringContainsString('signature=', $query);
+        static::assertStringContainsString('signature=', $query);
     }
 
     public function testIsValidReturnsTrueForCorrectSignature(): void
@@ -71,7 +71,7 @@ final class SignerTest extends TestCase
         $signature = $signer->calcSignature($options);
         $signed = new Options(200, 100, signature: $signature);
 
-        self::assertTrue($signer->isValid($signed));
+        static::assertTrue($signer->isValid($signed));
     }
 
     public function testIsValidReturnsFalseForWrongSignature(): void
@@ -79,25 +79,25 @@ final class SignerTest extends TestCase
         $signer = new Signer('key');
         $options = new Options(200, 100, signature: 'wrong-signature');
 
-        self::assertFalse($signer->isValid($options));
+        static::assertFalse($signer->isValid($options));
     }
 
     public function testIsCdnSigningEnabledWithNull(): void
     {
-        self::assertFalse((new Signer(null, null))->isCdnSigningEnabled());
+        static::assertFalse((new Signer(null, null))->isCdnSigningEnabled());
     }
 
     public function testIsCdnSigningEnabledWithKey(): void
     {
-        self::assertTrue((new Signer(null, 'cdn-key'))->isCdnSigningEnabled());
+        static::assertTrue((new Signer(null, 'cdn-key'))->isCdnSigningEnabled());
     }
 
     public function testSignCdnRequestReturnsExpiresAndSig(): void
     {
         $result = (new Signer(null, 'cdn-key'))->signCdnRequest('images/foo.jpg');
 
-        self::assertGreaterThan(time(), $result['expires']);
-        self::assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $result['sig']);
+        static::assertGreaterThan(time(), $result['expires']);
+        static::assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $result['sig']);
     }
 
     public function testSignCdnRequestExpiresApproximatesNowPlusTtl(): void
@@ -106,7 +106,7 @@ final class SignerTest extends TestCase
         $result = (new Signer(null, 'cdn-key', $ttl))->signCdnRequest('img.jpg');
         $expected = time() + $ttl;
 
-        self::assertEqualsWithDelta($expected, $result['expires'], 5.0);
+        static::assertEqualsWithDelta($expected, $result['expires'], 5.0);
     }
 
     public function testSignCdnRequestNormalizesLeadingSlash(): void
@@ -115,6 +115,6 @@ final class SignerTest extends TestCase
         $withSlash = $signer->signCdnRequest('/images/foo.jpg');
         $withoutSlash = $signer->signCdnRequest('images/foo.jpg');
 
-        self::assertSame($withSlash['sig'], $withoutSlash['sig']);
+        static::assertSame($withSlash['sig'], $withoutSlash['sig']);
     }
 }

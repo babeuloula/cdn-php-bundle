@@ -46,13 +46,13 @@ cache:
 
 check: lint analyse security test coverage
 
-lint: ## Execute PHPCS
+lint: ## Execute PHP-CS-Fixer (dry run)
 lint: cache
-	docker/exec vendor/bin/phpcs -p --report-full --report-checkstyle=./.cache/phpcs-report.xml
+	docker/exec vendor/bin/php-cs-fixer check --diff
 
-fixer: ## Execute PHPCS fixer
+fixer: ## Execute PHP-CS-Fixer
 fixer: cache
-	docker/exec vendor/bin/phpcbf -p
+	docker/exec vendor/bin/php-cs-fixer fix
 
 analyse: ## Execute PHPStan
 analyse: cache

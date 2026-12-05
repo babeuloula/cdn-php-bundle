@@ -36,54 +36,43 @@ final class ProxyExtensionTest extends TestCase
         $this->router->method('generate')->willReturn(self::GENERATED_URL);
     }
 
-    private function makeExtension(bool $encryptedParameters = false, ?Signer $signer = null): ProxyExtension
-    {
-        return new ProxyExtension(
-            $this->router,
-            self::ROUTE_NAME,
-            self::ROUTE_PARAMETER,
-            $signer ?? new Signer(),
-            $encryptedParameters,
-        );
-    }
-
     public function testGetFunctionsReturnsTwoFunctions(): void
     {
         $functions = $this->makeExtension()->getFunctions();
 
-        self::assertCount(2, $functions);
-        self::assertContainsOnlyInstancesOf(TwigFunction::class, $functions);
+        static::assertCount(2, $functions);
+        static::assertContainsOnlyInstancesOf(TwigFunction::class, $functions);
 
         $names = array_map(static fn (TwigFunction $f) => $f->getName(), $functions);
-        self::assertContains('cdn_php', $names);
-        self::assertContains('cdn', $names);
+        static::assertContains('cdn_php', $names);
+        static::assertContains('cdn', $names);
     }
 
     public function testCdnPhpWithNoOptionsAndEncryptionDisabledReturnsUrl(): void
     {
         $url = $this->makeExtension()->cdnPhp('image.jpg');
 
-        self::assertSame(self::GENERATED_URL, $url);
+        static::assertSame(self::GENERATED_URL, $url);
     }
 
     public function testCdnPhpWithOptionsAppendsQueryString(): void
     {
         $url = $this->makeExtension()->cdnPhp('image.jpg', ['w' => 200]);
 
-        self::assertStringContainsString('?', $url);
-        self::assertStringContainsString('w=200', $url);
+        static::assertStringContainsString('?', $url);
+        static::assertStringContainsString('w=200', $url);
     }
 
     public function testCdnPhpWithEmptyQueryNoTrailingQuestionMark(): void
     {
         $url = $this->makeExtension()->cdnPhp('image.jpg', []);
 
-        self::assertStringEndsNotWith('?', $url);
+        static::assertStringEndsNotWith('?', $url);
     }
 
     public function testCdnPhpStripsLeadingSlashFromFile(): void
     {
-        $this->router->expects(self::once())
+        $this->router->expects(static::once())
             ->method('generate')
             ->with(
                 self::ROUTE_NAME,
@@ -97,11 +86,11 @@ final class ProxyExtensionTest extends TestCase
 
     public function testCdnPhpCallsRouterWithAbsoluteUrl(): void
     {
-        $this->router->expects(self::once())
+        $this->router->expects(static::once())
             ->method('generate')
             ->with(
-                self::anything(),
-                self::anything(),
+                static::anything(),
+                static::anything(),
                 UrlGeneratorInterface::ABSOLUTE_URL,
             )
             ->willReturn(self::GENERATED_URL);
@@ -116,7 +105,7 @@ final class ProxyExtensionTest extends TestCase
             signer: new Signer('test-secret'),
         )->cdnPhp('image.jpg', ['w' => 200]);
 
-        self::assertStringContainsString('signature=', $url);
+        static::assertStringContainsString('signature=', $url);
     }
 
     public function testCdnPhpWithEncryptionDisabledNoSignature(): void
@@ -126,7 +115,7 @@ final class ProxyExtensionTest extends TestCase
             signer: new Signer('test-secret'),
         )->cdnPhp('image.jpg', ['w' => 200]);
 
-        self::assertStringNotContainsString('signature=', $url);
+        static::assertStringNotContainsString('signature=', $url);
     }
 
     public function testExplicitEnableEncrypterTrueOverridesDefaultFalse(): void
@@ -136,7 +125,7 @@ final class ProxyExtensionTest extends TestCase
             signer: new Signer('test-secret'),
         )->cdnPhp('image.jpg', ['w' => 200], true);
 
-        self::assertStringContainsString('signature=', $url);
+        static::assertStringContainsString('signature=', $url);
     }
 
     public function testExplicitEnableEncrypterFalseOverridesDefaultTrue(): void
@@ -146,7 +135,7 @@ final class ProxyExtensionTest extends TestCase
             signer: new Signer('test-secret'),
         )->cdnPhp('image.jpg', ['w' => 200], false);
 
-        self::assertStringNotContainsString('signature=', $url);
+        static::assertStringNotContainsString('signature=', $url);
     }
 
     public function testCdnPhpWithEncryptionAndEmptyQueryAppendsNothing(): void
@@ -154,6 +143,17 @@ final class ProxyExtensionTest extends TestCase
         // Disabled signer (null key) returns empty query for options with no values
         $url = $this->makeExtension(encryptedParameters: true)->cdnPhp('image.jpg');
 
-        self::assertStringEndsNotWith('?', $url);
+        static::assertStringEndsNotWith('?', $url);
+    }
+
+    private function makeExtension(bool $encryptedParameters = false, ?Signer $signer = null): ProxyExtension
+    {
+        return new ProxyExtension(
+            $this->router,
+            self::ROUTE_NAME,
+            self::ROUTE_PARAMETER,
+            $signer ?? new Signer(),
+            $encryptedParameters,
+        );
     }
 }

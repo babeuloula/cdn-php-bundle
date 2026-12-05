@@ -20,6 +20,9 @@ abstract class AbstractHandler
 {
     protected string $assetsPath;
 
+    /** @param array<string, mixed> $headers */
+    abstract public function response(string $file, ?Options $options = null, array $headers = []): Response;
+
     public function __construct(
         string $assetsPath,
     ) {
@@ -45,9 +48,6 @@ abstract class AbstractHandler
 
         return $headers;
     }
-
-    /** @param array<string, mixed> $headers */
-    abstract public function response(string $file, ?Options $options = null, array $headers = []): Response;
 
     protected function normalizeFile(string $file): string
     {

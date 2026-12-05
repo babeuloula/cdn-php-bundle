@@ -38,6 +38,24 @@ final class Options
     ) {
     }
 
+    /** @param array<int|string, mixed> $options */
+    public static function fromArray(array $options): self
+    {
+        $width = $options['width'] ?? $options['w'] ?? null;
+        $height = $options['height'] ?? $options['h'] ?? null;
+
+        return new self(
+            null !== $width ? (int) $width : self::DEFAULT_WIDTH,
+            null !== $height ? (int) $height : self::DEFAULT_HEIGHT,
+            $options['watermarkUrl'] ?? $options['wu'] ?? $options['wat_url'] ?? self::DEFAULT_WATERMARK_URL,
+            $options['watermarkPosition'] ?? $options['wp'] ?? $options['wat_position'] ?? self::DEFAULT_WATERMARK_POSITION,
+            (int) ($options['watermarkScale'] ?? $options['ws'] ?? $options['wat_scale'] ?? self::DEFAULT_WATERMARK_SCALE),
+            (int) ($options['watermarkOpacity'] ?? $options['wo'] ?? $options['wat_opacity'] ?? self::DEFAULT_WATERMARK_OPACITY),
+            $options[self::SIGNATURE_KEY] ?? self::DEFAULT_SIGNATURE,
+            $options['version'] ?? $options['v'] ?? self::DEFAULT_VERSION,
+        );
+    }
+
     public function buildQuery(bool $withSignature = true): string
     {
         return http_build_query($this->toArray($withSignature));
@@ -83,24 +101,6 @@ final class Options
                 $this->toArray(),
                 [self::SIGNATURE_KEY => $signature],
             )
-        );
-    }
-
-    /** @param array<int|string, mixed> $options */
-    public static function fromArray(array $options): self
-    {
-        $width = $options['width'] ?? $options['w'] ?? null;
-        $height = $options['height'] ?? $options['h'] ?? null;
-
-        return new self(
-            null !== $width ? (int) $width : self::DEFAULT_WIDTH,
-            null !== $height ? (int) $height : self::DEFAULT_HEIGHT,
-            $options['watermarkUrl'] ?? $options['wu'] ?? $options['wat_url'] ?? self::DEFAULT_WATERMARK_URL,
-            $options['watermarkPosition'] ?? $options['wp'] ?? $options['wat_position'] ?? self::DEFAULT_WATERMARK_POSITION,
-            (int) ($options['watermarkScale'] ?? $options['ws'] ?? $options['wat_scale'] ?? self::DEFAULT_WATERMARK_SCALE),
-            (int) ($options['watermarkOpacity'] ?? $options['wo'] ?? $options['wat_opacity'] ?? self::DEFAULT_WATERMARK_OPACITY),
-            $options[self::SIGNATURE_KEY] ?? self::DEFAULT_SIGNATURE,
-            $options['version'] ?? $options['v'] ?? self::DEFAULT_VERSION,
         );
     }
 }
