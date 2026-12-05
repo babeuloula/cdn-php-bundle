@@ -96,10 +96,8 @@ final class SignerTest extends TestCase
     {
         $result = (new Signer(null, 'cdn-key'))->signCdnRequest('images/foo.jpg');
 
-        self::assertArrayHasKey('expires', $result);
-        self::assertArrayHasKey('sig', $result);
-        self::assertIsInt($result['expires']);
-        self::assertIsString($result['sig']);
+        self::assertGreaterThan(time(), $result['expires']);
+        self::assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $result['sig']);
     }
 
     public function testSignCdnRequestExpiresApproximatesNowPlusTtl(): void
