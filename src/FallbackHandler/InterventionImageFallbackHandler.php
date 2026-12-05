@@ -86,11 +86,20 @@ final class InterventionImageFallbackHandler extends AbstractHandler implements 
             },
         );
 
-        return new Response(
+        // $headers are the request headers forwarded by the proxy: never send them back
+        $response = new Response(
             $encodedImage['content'],
             Response::HTTP_OK,
-            array_replace($headers, ['Content-Type' => $encodedImage['mimetype']]),
+            [
+                'Content-Type' => $encodedImage['mimetype'],
+                // The format depends on the Accept request header
+                'Vary' => 'Accept',
+            ],
         );
+        $response->setPublic();
+        $response->setMaxAge($this->cacheLifetime);
+
+        return $response;
     }
 
     /** @param array<string, mixed> $headers */
