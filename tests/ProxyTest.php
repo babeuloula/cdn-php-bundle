@@ -280,6 +280,25 @@ final class ProxyTest extends TestCase
         );
     }
 
+    public function testNotModifiedResponseFromTheCdnIsForwarded(): void
+    {
+        $sentHeaders = [];
+        $client = new MockHttpClient(
+            static function (string $method, string $url, array $options) use (&$sentHeaders): MockResponse {
+                $sentHeaders = $options['headers'] ?? [];
+
+                return new MockResponse('', ['http_code' => 304, 'response_headers' => ['etag' => ['"abc"'], 'cache-control' => ['public, max-age=60']]]);
+            }
+        );
+
+        $response = $this->makeProxy($client)->response('image.jpg', null, ['if-none-match' => '"abc"']);
+
+        static::assertSame(304, $response->getStatusCode());
+        static::assertSame('', (string) $response->getContent());
+        static::assertSame('"abc"', $response->headers->get('etag'));
+        static::assertContains('if-none-match: "abc"', $sentHeaders);
+    }
+
     public function testResponseWithOptionsBuildsQueryString(): void
     {
         $requestedUrl = '';

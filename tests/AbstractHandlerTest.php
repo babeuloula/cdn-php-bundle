@@ -95,6 +95,19 @@ final class AbstractHandlerTest extends TestCase
         static::assertSame('fr-FR', $headers['accept-language']);
     }
 
+    public function testParseHeadersForwardsConditionalHeaders(): void
+    {
+        $request = new Request([], [], [], [], [], [
+            'HTTP_IF_NONE_MATCH' => '"abc"',
+            'HTTP_IF_MODIFIED_SINCE' => 'Wed, 21 Oct 2026 07:28:00 GMT',
+        ]);
+
+        $headers = $this->makeHandler('/assets/')->parseHeaders($request);
+
+        static::assertSame('"abc"', $headers['if-none-match'] ?? null);
+        static::assertSame('Wed, 21 Oct 2026 07:28:00 GMT', $headers['if-modified-since'] ?? null);
+    }
+
     public function testParseHeadersIgnoresUnknownHeaders(): void
     {
         $request = Request::create(

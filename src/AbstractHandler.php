@@ -37,6 +37,9 @@ abstract class AbstractHandler
             'accept-language',
             'accept',
             'user-agent',
+            // Conditional requests: CDN PHP answers 304 Not Modified when the browser already has the image
+            'if-none-match',
+            'if-modified-since',
         ];
 
         $headers = [];
