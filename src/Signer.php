@@ -42,8 +42,15 @@ final class Signer
         return $options->buildQuery();
     }
 
+    /**
+     * Never valid without a secret key: an HMAC with an empty key can be computed by anyone.
+     */
     public function isValid(Options $options): bool
     {
+        if (false === $this->isEnabled() || false === $options->hasSignature()) {
+            return false;
+        }
+
         return hash_equals($this->calcSignature($options), (string) $options->signature);
     }
 

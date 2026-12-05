@@ -17,6 +17,7 @@ use BaBeuloula\CdnPhpBundle\CdnPhpBundle;
 use BaBeuloula\CdnPhpBundle\Proxy;
 use BaBeuloula\CdnPhpBundle\Signer;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\Filesystem\Filesystem;
@@ -53,5 +54,20 @@ final class CdnPhpBundleTest extends TestCase
         static::assertInstanceOf(Signer::class, $signer);
         static::assertTrue($signer->isCdnSigningEnabled());
         static::assertSame('https://example.com/a.jpg', $signer->resolveSourceUrl('a.jpg'));
+    }
+
+    public function testEncryptedParametersRequireASecretKey(): void
+    {
+        $container = new ContainerBuilder();
+        $extension = (new CdnPhpBundle())->getContainerExtension();
+        static::assertNotNull($extension);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('requires "cdn_php.encrypter.secret_key"');
+
+        $extension->load([[
+            'proxy' => ['assets_path' => '/assets', 'url' => 'https://cdn.example.com/example.com/', 'encrypted_parameters' => true],
+            'twig' => ['route_name' => 'cdn', 'route_parameter' => 'file'],
+        ]], $container);
     }
 }
