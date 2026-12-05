@@ -64,6 +64,20 @@ cdn_php:
         route_parameter: 'mandatory' # the route parameter name
 ```
 
+Image format
+============
+
+CDN PHP serves AVIF, WebP or the base format (PNG for PNG sources, JPEG otherwise). The bundle always tells the CDN
+which one it wants with the `fm` parameter, so a cache in front of CDN PHP (e.g. Cloudflare, which ignores
+`Vary: Accept`) keeps one entry per format:
+
+- by default, `Proxy` picks the format from the browser `Accept` header (`avif`, then `webp`, else `jpg`) and answers
+  with `Vary: Accept`, since your application URL is the same for every format;
+- you can force it per image: `{{ cdn_php('images/hero.jpg', {w: 800, fm: 'webp'}) }}` (`avif`, `webp`, `jpg`,
+  `jpeg` or `png`), e.g. to build a `<picture>` with one `<source>` per type.
+
+Static assets (CSS, JS, fonts…) are proxied without `fm`. CDN PHP versions without `fm` support ignore the parameter.
+
 Using a fallback handler
 ========================
 

@@ -25,6 +25,10 @@ final class Options
     private const DEFAULT_WATERMARK_OPACITY = 50;
     private const DEFAULT_SIGNATURE = null;
     private const DEFAULT_VERSION = null;
+    private const DEFAULT_FORMAT = null;
+
+    /** Formats accepted by the CDN `fm` parameter (`jpg`, `jpeg` and `png` mean the base format of the source) */
+    private const FORMATS = ['avif', 'webp', 'jpg', 'jpeg', 'png'];
 
     public function __construct(
         public readonly ?int $width = self::DEFAULT_WIDTH,
@@ -35,6 +39,7 @@ final class Options
         public readonly int $watermarkOpacity = self::DEFAULT_WATERMARK_OPACITY,
         public readonly ?string $signature = self::DEFAULT_SIGNATURE,
         public readonly ?string $version = self::DEFAULT_VERSION,
+        public readonly ?string $format = self::DEFAULT_FORMAT,
     ) {
     }
 
@@ -53,7 +58,15 @@ final class Options
             (int) ($options['watermarkOpacity'] ?? $options['wo'] ?? $options['wat_opacity'] ?? self::DEFAULT_WATERMARK_OPACITY),
             $options[self::SIGNATURE_KEY] ?? self::DEFAULT_SIGNATURE,
             $options['version'] ?? $options['v'] ?? self::DEFAULT_VERSION,
+            self::normalizeFormat($options['format'] ?? $options['fm'] ?? self::DEFAULT_FORMAT),
         );
+    }
+
+    public static function normalizeFormat(mixed $format): ?string
+    {
+        $format = strtolower(trim(\is_string($format) ? $format : ''));
+
+        return true === \in_array($format, self::FORMATS, true) ? $format : null;
     }
 
     public function buildQuery(bool $withSignature = true): string
@@ -68,6 +81,7 @@ final class Options
             'w' => $this->width,
             'h' => $this->height,
             'v' => $this->version,
+            'fm' => $this->format,
         ];
 
         if (true === $withSignature) {
@@ -87,6 +101,21 @@ final class Options
         }
 
         return array_filter($options);
+    }
+
+    public function withFormat(?string $format): self
+    {
+        return new self(
+            $this->width,
+            $this->height,
+            $this->watermarkUrl,
+            $this->watermarkGravity,
+            $this->watermarkScale,
+            $this->watermarkOpacity,
+            $this->signature,
+            $this->version,
+            self::normalizeFormat($format),
+        );
     }
 
     public function hasSignature(): bool
