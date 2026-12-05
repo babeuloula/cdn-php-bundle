@@ -100,13 +100,52 @@ final class SignerTest extends TestCase
         static::assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $result['sig']);
     }
 
-    public function testSignCdnRequestExpiresApproximatesNowPlusTtl(): void
+    public function testSignCdnRequestExpiresIsStableWithinAWindow(): void
     {
         $ttl = 3600;
-        $result = (new Signer(null, 'cdn-key', $ttl))->signCdnRequest('img.jpg');
-        $expected = time() + $ttl;
+        $signer = new Signer(null, 'cdn-key', $ttl);
+        $result = $signer->signCdnRequest('img.jpg');
 
-        static::assertEqualsWithDelta($expected, $result['expires'], 5.0);
+        static::assertSame(0, $result['expires'] % $ttl);
+        static::assertGreaterThanOrEqual(time() + $ttl, $result['expires']);
+        static::assertLessThanOrEqual(time() + 2 * $ttl, $result['expires']);
+        static::assertSame($result, $signer->signCdnRequest('img.jpg'));
+    }
+
+    public function testSignCdnRequestSignsTheSourceUrlResolvedFromTheProxyUrl(): void
+    {
+        $signer = new Signer(null, 'cdn-key', 3600, 'https://cdn.example.com/www.example.com/');
+        $result = $signer->signCdnRequest('images/www.logo.png');
+
+        // Same computation as cdn-php UrlSigner::verify()
+        static::assertSame(
+            hash_hmac('sha256', 'https://example.com/images/www.logo.png:' . $result['expires'], 'cdn-key'),
+            $result['sig'],
+        );
+    }
+
+    public function testSignCdnRequestResolvesTheCdnAlias(): void
+    {
+        $signer = new Signer(null, 'cdn-key', 3600, 'https://cdn.example.com/_ex_/', ['ex' => 'example.com/secret']);
+
+        static::assertSame('https://example.com/secret/images/foo.jpg', $signer->resolveSourceUrl('/images/foo.jpg'));
+    }
+
+    public function testSignCdnRequestWithAnUnknownAliasThrows(): void
+    {
+        $signer = new Signer(null, 'cdn-key', 3600, 'https://cdn.example.com/_ex_/');
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('The CDN alias "ex"');
+
+        $signer->signCdnRequest('images/foo.jpg');
+    }
+
+    public function testSourceUrlWithoutProxyPathUsesTheFile(): void
+    {
+        $signer = new Signer(null, 'cdn-key', 3600, 'https://cdn.example.com');
+
+        static::assertSame('https://example.com/a.jpg', $signer->resolveSourceUrl('https://www.example.com/a.jpg'));
     }
 
     public function testSignCdnRequestNormalizesLeadingSlash(): void
