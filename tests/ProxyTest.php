@@ -24,8 +24,10 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\EventListener\AbstractSessionListener;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 final class ProxyTest extends TestCase
@@ -467,12 +469,56 @@ final class ProxyTest extends TestCase
         $this->makeProxy($client)->response('image.jpg');
     }
 
+    public function testHandleRequestForwardsTheQueryOptionsAndHeaders(): void
+    {
+        $requestedUrl = '';
+        $sentHeaders = [];
+        $client = new MockHttpClient(
+            static function (string $method, string $url, array $options) use (&$requestedUrl, &$sentHeaders): MockResponse {
+                $requestedUrl = $url;
+                $sentHeaders = $options['headers'] ?? [];
+
+                return new MockResponse('content');
+            }
+        );
+
+        $request = Request::create('/cdn/image.jpg?w=300', server: ['HTTP_ACCEPT' => 'image/webp']);
+        $response = $this->makeProxy($client)->handleRequest($request, 'image.jpg');
+
+        static::assertSame(200, $response->getStatusCode());
+        static::assertStringContainsString('w=300', $requestedUrl);
+        static::assertStringContainsString('fm=webp', $requestedUrl);
+        static::assertContains('accept: image/webp', $sentHeaders);
+    }
+
+    public function testHandleRequestChecksTheSignatureWhenParametersAreEncrypted(): void
+    {
+        $client = new MockHttpClient(new MockResponse('content'));
+        $signer = new Signer('app-secret');
+        $proxy = $this->makeProxy($client, signer: $signer, encryptedParameters: true);
+
+        $query = $signer->sign(new Options(300));
+        static::assertSame(200, $proxy->handleRequest(Request::create('/cdn/image.jpg?' . $query), 'image.jpg')->getStatusCode());
+
+        $this->expectException(AccessDeniedHttpException::class);
+        $proxy->handleRequest(Request::create('/cdn/image.jpg?' . str_replace('w=300', 'w=5000', $query)), 'image.jpg');
+    }
+
+    public function testHandleRequestRefusesAMissingSignatureWhenParametersAreEncrypted(): void
+    {
+        $proxy = $this->makeProxy(new MockHttpClient(new MockResponse('content')), signer: new Signer('app-secret'), encryptedParameters: true);
+
+        $this->expectException(AccessDeniedHttpException::class);
+        $proxy->handleRequest(Request::create('/cdn/image.jpg?w=300'), 'image.jpg');
+    }
+
     private function makeProxy(
         MockHttpClient $client,
         bool $checkAssets = false,
         ?FallbackHandlerInterface $fallback = null,
         ?Signer $signer = null,
         ?string $corsAllowOrigin = '*',
+        bool $encryptedParameters = false,
     ): Proxy {
         return new Proxy(
             self::ASSETS_PATH,
@@ -483,6 +529,7 @@ final class ProxyTest extends TestCase
             $signer ?? new Signer(),
             $corsAllowOrigin,
             $fallback,
+            $encryptedParameters,
         );
     }
 }

@@ -66,6 +66,33 @@ cdn_php:
         route_parameter: 'mandatory' # the route parameter name
 ```
 
+Proxy route
+===========
+
+The Twig functions `cdn_php()` / `cdn()` generate URLs to your own route (`twig.route_name`). Its controller hands the
+request to `Proxy::handleRequest()`, which reads the options from the query string, **checks their signature when
+`proxy.encrypted_parameters` is enabled** (`403` otherwise) and forwards the browser headers to CDN PHP:
+
+```php
+use BaBeuloula\CdnPhpBundle\Proxy;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+
+final class CdnController
+{
+    #[Route('/cdn/{file}', name: 'cdn', requirements: ['file' => '.+'], methods: ['GET'])]
+    public function __invoke(Request $request, string $file, Proxy $proxy): Response
+    {
+        return $proxy->handleRequest($request, $file);
+    }
+}
+```
+
+With `encrypted_parameters: true`, `encrypter.secret_key` is required (the container does not compile without it) and
+`Signer::isValid()` is never true without a key. If you call `Proxy::response()` yourself instead, check
+`Signer::isValid()` first: nothing else verifies the signature.
+
 Image format
 ============
 

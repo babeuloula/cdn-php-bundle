@@ -56,6 +56,11 @@ class CdnPhpBundle extends AbstractBundle
                         ->scalarNode('route_parameter')->isRequired()->end()
                     ->end()
                 ->end() // twig
+            ->end()
+            ->validate()
+                // Without the key, URLs would silently be generated and accepted unsigned
+                ->ifTrue(static fn (array $config): bool => true === $config['proxy']['encrypted_parameters'] && '' === (string) ($config['encrypter']['secret_key'] ?? ''))
+                ->thenInvalid('"cdn_php.proxy.encrypted_parameters" requires "cdn_php.encrypter.secret_key".')
             ->end();
     }
 
@@ -71,7 +76,8 @@ class CdnPhpBundle extends AbstractBundle
                 ->arg('$assetsPath', $config['proxy']['assets_path'])
                 ->arg('$checkAssets', $config['proxy']['check_assets'])
                 ->arg('$cdnPhpUrl', $config['proxy']['url'])
-                ->arg('$corsAllowOrigin', $config['proxy']['cors_allow_origin']);
+                ->arg('$corsAllowOrigin', $config['proxy']['cors_allow_origin'])
+                ->arg('$encryptedParameters', $config['proxy']['encrypted_parameters']);
 
         $container->services()
             ->get(Signer::class)

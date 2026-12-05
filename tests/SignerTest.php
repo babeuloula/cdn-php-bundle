@@ -168,4 +168,19 @@ final class SignerTest extends TestCase
 
         static::assertSame($withSlash['sig'], $withoutSlash['sig']);
     }
+
+    public function testIsValidIsAlwaysFalseWithoutSecretKey(): void
+    {
+        $options = new Options(200);
+        // HMAC with an empty key: anyone could compute it
+        $signed = new Options(200, signature: hash_hmac('sha256', $options->buildQuery(false), ''));
+
+        static::assertFalse((new Signer(null))->isValid($signed));
+        static::assertFalse((new Signer(''))->isValid($signed));
+    }
+
+    public function testIsValidIsFalseWithoutSignature(): void
+    {
+        static::assertFalse((new Signer('key'))->isValid(new Options(200)));
+    }
 }

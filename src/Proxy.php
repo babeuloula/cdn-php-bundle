@@ -20,6 +20,7 @@ use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\EventListener\AbstractSessionListener;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -45,8 +46,28 @@ final class Proxy extends AbstractHandler
         private readonly Signer $signer,
         private readonly ?string $corsAllowOrigin = null,
         private readonly ?FallbackHandlerInterface $fallbackHandler = null,
+        private readonly bool $encryptedParameters = false,
     ) {
         parent::__construct($assetsPath);
+    }
+
+    /**
+     * Answers a request of the proxy route: reads the options from the query string, checks their signature when
+     * `proxy.encrypted_parameters` is enabled, and forwards the browser headers.
+     *
+     * @throws AccessDeniedHttpException when the signature is missing or wrong
+     * @throws FileNotFoundException
+     * @throws FetchAssetException
+     */
+    public function handleRequest(Request $request, string $file): Response
+    {
+        $options = Options::fromArray($request->query->all());
+
+        if (true === $this->encryptedParameters && false === $this->signer->isValid($options)) {
+            throw new AccessDeniedHttpException('Invalid or missing signature.');
+        }
+
+        return $this->response($file, $options, $this->parseHeaders($request));
     }
 
     /** @param array<string, mixed> $headers */
