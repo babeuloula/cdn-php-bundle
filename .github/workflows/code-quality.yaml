@@ -32,7 +32,7 @@ jobs:
                     dev: yes
                     php_version: "8.2"
                     version: 2
-                    args: --optimize-autoloader --no-scripts --ignore-platform-reqs
+                    args: --optimize-autoloader --no-scripts
 
     changes:
         runs-on: ubuntu-latest
