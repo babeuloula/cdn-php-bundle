@@ -22,6 +22,9 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\EventListener\AbstractSessionListener;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Contracts\HttpClient\Exception\ClientExceptionInterface;
+use Symfony\Contracts\HttpClient\Exception\ServerExceptionInterface;
+use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 final class Proxy extends AbstractHandler
@@ -79,38 +82,54 @@ final class Proxy extends AbstractHandler
             throw new FileNotFoundException($file);
         }
 
-        $cdnOptions = $this->resolveCdnOptions($file, $options, $headers);
-        $negotiateFormat = $cdnOptions !== $options;
-
         try {
-            $response = $this->client->request(
-                Request::METHOD_GET,
-                $this->buildCdnUrl($file, $cdnOptions),
-                [
-                    'headers' => $headers,
-                    'timeout' => 25,
-                ],
-            );
-
-            // 304 is a 3xx: getContent() would throw, and there is no body to copy
-            $newResponse = Response::HTTP_NOT_MODIFIED === $response->getStatusCode()
-                ? new Response(null, Response::HTTP_NOT_MODIFIED)
-                : new Response($response->getContent());
-            $this->copyHeaders($response->getHeaders(false), $newResponse);
-            if (true === $negotiateFormat) {
-                // The application URL is the same for every format
-                $newResponse->setVary('Accept', false);
-            }
-        } catch (\Throwable $e) {
+            return $this->fetchFromCdn($file, $options, $headers);
+        } catch (TransportExceptionInterface|ServerExceptionInterface $e) {
+            // The CDN is unreachable or failing: the fallback handler (if any) takes over
             if ($this->fallbackHandler instanceof FallbackHandlerInterface) {
                 return $this->fallbackHandler->response($file, $options, $headers);
             }
 
-            if (Response::HTTP_NOT_FOUND === $e->getCode()) {
+            throw new FetchAssetException(previous: $e);
+        } catch (ClientExceptionInterface $e) {
+            // The CDN refused the request (not found, not allowed, bad signature…): processing it locally instead would
+            // bypass the CDN rules and move the image processing load onto the application
+            if (Response::HTTP_NOT_FOUND === $e->getResponse()->getStatusCode()) {
                 throw new NotFoundHttpException(previous: $e);
             }
 
             throw new FetchAssetException(previous: $e);
+        } catch (\Throwable $e) {
+            throw new FetchAssetException(previous: $e);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $headers
+     *
+     * @throws \Throwable
+     */
+    private function fetchFromCdn(string $file, ?Options $options, array $headers): Response
+    {
+        $cdnOptions = $this->resolveCdnOptions($file, $options, $headers);
+
+        $response = $this->client->request(
+            Request::METHOD_GET,
+            $this->buildCdnUrl($file, $cdnOptions),
+            [
+                'headers' => $headers,
+                'timeout' => 25,
+            ],
+        );
+
+        // 304 is a 3xx: getContent() would throw, and there is no body to copy
+        $newResponse = Response::HTTP_NOT_MODIFIED === $response->getStatusCode()
+            ? new Response(null, Response::HTTP_NOT_MODIFIED)
+            : new Response($response->getContent());
+        $this->copyHeaders($response->getHeaders(false), $newResponse);
+        if ($cdnOptions !== $options) {
+            // The format was negotiated on Accept: the application URL is the same for every format
+            $newResponse->setVary('Accept', false);
         }
 
         return $newResponse;

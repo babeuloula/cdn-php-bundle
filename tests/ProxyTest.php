@@ -19,6 +19,7 @@ use BaBeuloula\CdnPhpBundle\FallbackHandler\FallbackHandlerInterface;
 use BaBeuloula\CdnPhpBundle\Options;
 use BaBeuloula\CdnPhpBundle\Proxy;
 use BaBeuloula\CdnPhpBundle\Signer;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
@@ -41,6 +42,23 @@ final class ProxyTest extends TestCase
     protected function setUp(): void
     {
         $this->filesystem = $this->createMock(Filesystem::class);
+    }
+
+    /** @return \Generator<string, array{MockResponse}> */
+    public static function cdnUnavailableProvider(): \Generator
+    {
+        yield 'network error' => [new MockResponse('', ['error' => 'Connection refused'])];
+        yield '500' => [new MockResponse('', ['http_code' => 500])];
+        yield '503' => [new MockResponse('', ['http_code' => 503])];
+    }
+
+    /** @return \Generator<string, array{int}> */
+    public static function cdnRefusalProvider(): \Generator
+    {
+        yield 'bad request' => [400];
+        yield 'forbidden' => [403];
+        yield 'gone' => [410];
+        yield 'unsupported media type' => [415];
     }
 
     public function testResponseFetchesCdnAndCopiesWhitelistedHeaders(): void
@@ -426,46 +444,55 @@ final class ProxyTest extends TestCase
         static::assertSame(25.0, $capturedOptions['timeout']);
     }
 
-    public function testExceptionWithFallbackCallsFallback(): void
+    #[DataProvider('cdnUnavailableProvider')]
+    public function testFallbackTakesOverWhenTheCdnIsUnavailable(MockResponse $cdnResponse): void
     {
-        $client = new MockHttpClient(
-            static function (): never {
-                throw new \RuntimeException('CDN unavailable', 503);
-            }
-        );
-
         $fallbackResponse = new Response('fallback-content', 200, ['content-type' => 'image/jpeg']);
         $fallback = $this->createMock(FallbackHandlerInterface::class);
         $fallback->expects(static::once())
             ->method('response')
             ->willReturn($fallbackResponse);
 
-        $response = $this->makeProxy($client, fallback: $fallback)->response('image.jpg');
+        $response = $this->makeProxy(new MockHttpClient($cdnResponse), fallback: $fallback)->response('image.jpg');
 
         static::assertSame('fallback-content', $response->getContent());
     }
 
-    public function testExceptionWithout404ThrowsFetchAssetException(): void
+    #[DataProvider('cdnUnavailableProvider')]
+    public function testUnavailableCdnWithoutFallbackThrowsFetchAssetException(MockResponse $cdnResponse): void
+    {
+        $this->expectException(FetchAssetException::class);
+        $this->makeProxy(new MockHttpClient($cdnResponse))->response('image.jpg');
+    }
+
+    public function testCdnNotFoundThrowsNotFoundHttpExceptionWithoutFallback(): void
+    {
+        $fallback = $this->createMock(FallbackHandlerInterface::class);
+        $fallback->expects(static::never())->method('response');
+
+        $this->expectException(NotFoundHttpException::class);
+        $this->makeProxy(new MockHttpClient(new MockResponse('', ['http_code' => 404])), fallback: $fallback)->response('image.jpg');
+    }
+
+    #[DataProvider('cdnRefusalProvider')]
+    public function testCdnRefusalIsNotProcessedByTheFallback(int $status): void
+    {
+        $fallback = $this->createMock(FallbackHandlerInterface::class);
+        $fallback->expects(static::never())->method('response');
+
+        $this->expectException(FetchAssetException::class);
+        $this->makeProxy(new MockHttpClient(new MockResponse('', ['http_code' => $status])), fallback: $fallback)->response('image.jpg');
+    }
+
+    public function testUnexpectedErrorThrowsFetchAssetException(): void
     {
         $client = new MockHttpClient(
             static function (): never {
-                throw new \RuntimeException('Server error', 500);
+                throw new \LogicException('Unexpected');
             }
         );
 
         $this->expectException(FetchAssetException::class);
-        $this->makeProxy($client)->response('image.jpg');
-    }
-
-    public function testExceptionWith404ThrowsNotFoundHttpException(): void
-    {
-        $client = new MockHttpClient(
-            static function (): never {
-                throw new \RuntimeException('Not found', Response::HTTP_NOT_FOUND);
-            }
-        );
-
-        $this->expectException(NotFoundHttpException::class);
         $this->makeProxy($client)->response('image.jpg');
     }
 
