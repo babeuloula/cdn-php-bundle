@@ -220,4 +220,29 @@ final class OptionsTest extends TestCase
 
         static::assertSame(['w' => 100, 'h' => 50, 'v' => '2', 'fm' => 'webp'], $options->toArray());
     }
+
+    public function testDimensionsAreCappedLikeTheCdn(): void
+    {
+        $options = Options::fromArray(['w' => '50000', 'h' => '99999']);
+
+        static::assertSame(Options::MAX_DIMENSION, $options->width);
+        static::assertSame(Options::MAX_DIMENSION, $options->height);
+    }
+
+    public function testZeroOrNegativeDimensionsAreIgnored(): void
+    {
+        $options = Options::fromArray(['w' => '-5', 'h' => '0']);
+
+        static::assertNull($options->width);
+        static::assertNull($options->height);
+        static::assertSame([], $options->toArray());
+    }
+
+    public function testWatermarkScaleAndOpacityAreKeptWithinPercentages(): void
+    {
+        $options = new Options(watermarkUrl: 'example.com/wm.png', watermarkScale: 500, watermarkOpacity: -20);
+
+        static::assertSame(100, $options->watermarkScale);
+        static::assertSame(0, $options->watermarkOpacity);
+    }
 }
