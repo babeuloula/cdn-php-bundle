@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace BaBeuloula\CdnPhpBundle;
 
+use BaBeuloula\CdnPhpBundle\Exception\FileNotFoundException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -49,8 +50,18 @@ abstract class AbstractHandler
         return $headers;
     }
 
+    /**
+     * @throws FileNotFoundException when the path tries to leave the assets directory
+     */
     protected function normalizeFile(string $file): string
     {
-        return ltrim($file, '/');
+        $file = ltrim($file, '/');
+
+        // The file comes from the request (route parameter): `..` segments would read outside the assets path
+        if (true === str_contains($file, "\0") || true === \in_array('..', preg_split('#[/\\\\]#', $file) ?: [], true)) {
+            throw new FileNotFoundException($file);
+        }
+
+        return $file;
     }
 }

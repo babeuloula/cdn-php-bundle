@@ -14,13 +14,24 @@ declare(strict_types=1);
 namespace BaBeuloula\CdnPhpBundle\Tests;
 
 use BaBeuloula\CdnPhpBundle\AbstractHandler;
+use BaBeuloula\CdnPhpBundle\Exception\FileNotFoundException;
 use BaBeuloula\CdnPhpBundle\Options;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 final class AbstractHandlerTest extends TestCase
 {
+    /** @return \Generator<string, array{string}> */
+    public static function traversalProvider(): \Generator
+    {
+        yield 'parent segment' => ['../config/secrets.jpg'];
+        yield 'nested parent segment' => ['images/../../etc/passwd'];
+        yield 'backslash' => ['images\\..\\..\\secret.jpg'];
+        yield 'null byte' => ["images/foo.jpg\0.png"];
+    }
+
     public function testAssetsPathAddsTrailingSlash(): void
     {
         static::assertSame('/assets/', $this->getAssetsPath($this->makeHandler('/assets')));
@@ -44,6 +55,19 @@ final class AbstractHandlerTest extends TestCase
     public function testNormalizeFileWithNoLeadingSlash(): void
     {
         static::assertSame('images/foo.jpg', $this->normalizeFile($this->makeHandler('/assets/'), 'images/foo.jpg'));
+    }
+
+    #[DataProvider('traversalProvider')]
+    public function testNormalizeFileRejectsPathTraversal(string $file): void
+    {
+        $this->expectException(FileNotFoundException::class);
+
+        $this->normalizeFile($this->makeHandler('/assets/'), $file);
+    }
+
+    public function testNormalizeFileAcceptsDotsInNames(): void
+    {
+        static::assertSame('images/my..file.v2.jpg', $this->normalizeFile($this->makeHandler('/assets/'), 'images/my..file.v2.jpg'));
     }
 
     public function testParseHeadersExtractsKnownHeaders(): void
