@@ -39,7 +39,7 @@ This is a Symfony Bundle that proxies image requests through [CDN PHP](https://g
 | `AbstractHandler`                  | Base class; normalizes asset paths, parses request headers                                                  |
 | `Options`                          | Value object for image transformation parameters (w, h, watermark, signature)                               |
 | `Signer`                           | Dual signing: HMAC-SHA256 of the query (app→browser, `signature` parameter) + HMAC-SHA256 of the source URL (app→CDN, `expires` + `sig` parameters) |
-| `InterventionImageFallbackHandler` | Local Intervention Image v3 processing when CDN is unavailable                                              |
+| `InterventionImageFallbackHandler` | Local Intervention Image (v3 or v4) processing when CDN is unavailable                                              |
 | `ProxyExtension`                   | Twig functions `cdn_php()` and `cdn()`                                                                      |
 
 **Configuration (config/packages/cdn_php.yaml):**

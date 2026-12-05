@@ -35,7 +35,7 @@
     "require-dev": {
         "babeuloula/phpunit-coverage-checker": "^1.0",
         "friendsofphp/php-cs-fixer": "^3.95",
-        "intervention/image": "^3.9",
+        "intervention/image": "^3.9|^4.0",
         "phpmd/phpmd": "^3.0",
         "phpstan/phpstan": "^2.1",
         "phpstan/phpstan-deprecation-rules": "^2.0",
@@ -50,6 +50,6 @@
         }
     },
     "suggest": {
-        "intervention/image": "Needed to use InterventionImageFallback."
+        "intervention/image": "Needed to use InterventionImageFallbackHandler (version 3 or 4)."
     }
 }

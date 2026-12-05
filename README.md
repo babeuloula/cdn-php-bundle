@@ -69,7 +69,7 @@ Using a fallback handler
 
 If you don't have access to CDN PHP or if you want to use it on local development, you can set up a fallback handler.
 
-Actually, I only support [Intervention Image v3](https://image.intervention.io/v3).
+The bundle supports [Intervention Image](https://image.intervention.io/) v3 and v4 (v4 requires PHP 8.3+).
 
 ```yaml
 Intervention\Image\Drivers\Imagick\Driver: ~
