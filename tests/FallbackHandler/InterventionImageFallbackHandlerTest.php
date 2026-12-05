@@ -63,7 +63,15 @@ final class InterventionImageFallbackHandlerTest extends TestCase
     public function testCacheKeyIncludesFile(): void
     {
         $key = $this->makeCacheCapturingKey([]);
-        static::assertStringContainsString('test', $key);
+        static::assertStringContainsString(sha1('test.png'), $key);
+    }
+
+    public function testCacheKeysOfFilesWithSimilarNamesDiffer(): void
+    {
+        static::assertNotSame(
+            $this->makeCacheCapturingKey([], file: 'a/b.png'),
+            $this->makeCacheCapturingKey([], file: 'a_b.png'),
+        );
     }
 
     public function testCacheKeyDiffersForDifferentOptions(): void
@@ -207,7 +215,7 @@ final class InterventionImageFallbackHandlerTest extends TestCase
     }
 
     /** @param array<string, mixed> $headers */
-    private function makeCacheCapturingKey(array $headers, ?Options $options = null): string
+    private function makeCacheCapturingKey(array $headers, ?Options $options = null, string $file = 'test.png'): string
     {
         /** @var DriverInterface&MockObject $driver */
         $driver = $this->createMock(DriverInterface::class);
@@ -225,7 +233,7 @@ final class InterventionImageFallbackHandlerTest extends TestCase
             );
 
         $handler = new InterventionImageFallbackHandler($driver, self::FIXTURES_PATH, $cache);
-        $handler->response('test.png', $options, $headers);
+        $handler->response($file, $options, $headers);
 
         return $capturedKey;
     }
