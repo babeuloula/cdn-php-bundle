@@ -275,7 +275,8 @@ final class ProxyTest extends TestCase
         $expires = $query['expires'] ?? '';
         static::assertIsString($expires);
         static::assertSame(
-            hash_hmac('sha256', 'https://example.com/my%20photo.jpg:' . $expires, 'test-cdn-secret'),
+            // Same payload as cdn-php UrlSigner::payload(): the parameters sent to the CDN are signed too
+            hash_hmac('sha256', 'https://example.com/my%20photo.jpg?fm=jpg:' . $expires, 'test-cdn-secret'),
             $query['sig'] ?? null,
         );
     }
