@@ -128,6 +128,26 @@ final class InterventionImageFallbackHandlerTest extends TestCase
     }
 
     #[RequiresPhpExtension('gd')]
+    public function testRequestHeadersAreNotSentBack(): void
+    {
+        $driver = new \Intervention\Image\Drivers\Gd\Driver();
+        $handler = new InterventionImageFallbackHandler($driver, self::FIXTURES_PATH, new ArrayAdapter(), 3600);
+
+        $response = $handler->response(
+            'test.png',
+            null,
+            ['accept' => 'image/png', 'user-agent' => 'Mozilla/5.0', 'accept-language' => 'fr'],
+        );
+
+        static::assertFalse($response->headers->has('user-agent'));
+        static::assertFalse($response->headers->has('accept-language'));
+        static::assertFalse($response->headers->has('accept'));
+        static::assertSame('Accept', $response->headers->get('Vary'));
+        static::assertTrue($response->headers->getCacheControlDirective('public'));
+        static::assertSame('3600', (string) $response->headers->getCacheControlDirective('max-age'));
+    }
+
+    #[RequiresPhpExtension('gd')]
     public function testDecoderExceptionThrowsFileNotFoundException(): void
     {
         $driver = new \Intervention\Image\Drivers\Gd\Driver();
