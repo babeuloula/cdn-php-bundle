@@ -16,6 +16,8 @@ namespace BaBeuloula\CdnPhpBundle;
 final class Options
 {
     public const SIGNATURE_KEY = 'signature';
+    /** Same limit as cdn-php (`QueryParams::MAX_DIMENSION`) */
+    public const MAX_DIMENSION = 5000;
 
     private const DEFAULT_WIDTH = null;
     private const DEFAULT_HEIGHT = null;
@@ -30,17 +32,30 @@ final class Options
     /** Formats accepted by the CDN `fm` parameter (`jpg`, `jpeg` and `png` mean the base format of the source) */
     private const FORMATS = ['avif', 'webp', 'jpg', 'jpeg', 'png'];
 
+    public readonly ?int $width;
+    public readonly ?int $height;
+    public readonly int $watermarkScale;
+    public readonly int $watermarkOpacity;
+
+    /**
+     * Dimensions are kept within 1..MAX_DIMENSION (a value of 0 or less means "not set"), the watermark scale and
+     * opacity within 0..100: the options come from the request, and the fallback handler resizes with them.
+     */
     public function __construct(
-        public readonly ?int $width = self::DEFAULT_WIDTH,
-        public readonly ?int $height = self::DEFAULT_HEIGHT,
+        ?int $width = self::DEFAULT_WIDTH,
+        ?int $height = self::DEFAULT_HEIGHT,
         public readonly ?string $watermarkUrl = self::DEFAULT_WATERMARK_URL,
         public readonly string $watermarkGravity = self::DEFAULT_WATERMARK_POSITION,
-        public readonly int $watermarkScale = self::DEFAULT_WATERMARK_SCALE,
-        public readonly int $watermarkOpacity = self::DEFAULT_WATERMARK_OPACITY,
+        int $watermarkScale = self::DEFAULT_WATERMARK_SCALE,
+        int $watermarkOpacity = self::DEFAULT_WATERMARK_OPACITY,
         public readonly ?string $signature = self::DEFAULT_SIGNATURE,
         public readonly ?string $version = self::DEFAULT_VERSION,
         public readonly ?string $format = self::DEFAULT_FORMAT,
     ) {
+        $this->width = self::dimension($width);
+        $this->height = self::dimension($height);
+        $this->watermarkScale = max(0, min(100, $watermarkScale));
+        $this->watermarkOpacity = max(0, min(100, $watermarkOpacity));
     }
 
     /** @param array<int|string, mixed> $options */
@@ -67,6 +82,11 @@ final class Options
         $format = strtolower(trim(\is_string($format) ? $format : ''));
 
         return true === \in_array($format, self::FORMATS, true) ? $format : null;
+    }
+
+    private static function dimension(?int $value): ?int
+    {
+        return (null === $value || $value <= 0) ? null : min($value, self::MAX_DIMENSION);
     }
 
     public function buildQuery(bool $withSignature = true): string
