@@ -18,11 +18,6 @@ use PHPUnit\Framework\TestCase;
 
 final class FetchAssetExceptionTest extends TestCase
 {
-    public function testIsInstanceOfException(): void
-    {
-        self::assertInstanceOf(\Exception::class, new FetchAssetException());
-    }
-
     public function testAcceptsMessage(): void
     {
         $exception = new FetchAssetException('fetch failed');

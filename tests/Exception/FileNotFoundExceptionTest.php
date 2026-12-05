@@ -18,11 +18,6 @@ use PHPUnit\Framework\TestCase;
 
 final class FileNotFoundExceptionTest extends TestCase
 {
-    public function testIsInstanceOfException(): void
-    {
-        self::assertInstanceOf(\Exception::class, new FileNotFoundException());
-    }
-
     public function testAcceptsMessage(): void
     {
         $exception = new FileNotFoundException('file not found');

@@ -11,93 +11,41 @@ concurrency:
     cancel-in-progress: true
 
 jobs:
-    composer:
-        runs-on: ubuntu-latest
-
-        steps:
-            -   name: Checkout
-                uses: actions/checkout@v4
-
-            -   name: Cache composer dependencies
-                uses: actions/cache@v4
-                with:
-                    key: composer-${{ hashFiles('composer.json') }}-${{ hashFiles('composer.lock') }}
-                    restore-keys: composer-
-                    path: vendor
-
-            -   name: Install composer dependencies
-                uses: php-actions/composer@v6
-                with:
-                    interaction: no
-                    dev: yes
-                    php_version: "8.2"
-                    version: 2
-                    args: --optimize-autoloader --no-scripts --ignore-platform-reqs
-
-    changes:
-        runs-on: ubuntu-latest
-
-        outputs:
-            lint: ${{ steps.filter.outputs.lint }}
-            analyse: ${{ steps.filter.outputs.analyse }}
-            tests: ${{ steps.filter.outputs.tests }}
-
-        steps:
-            -   name: Checkout
-                uses: actions/checkout@v4
-
-            -   uses: dorny/paths-filter@v3
-                id: filter
-                with:
-                    filters: |
-                        lint:
-                          - 'src/**'
-                          - 'tests/**'
-                        analyse:
-                          - 'src/**'
-                          - 'tests/**'
-                        tests:
-                          - 'src/**'
-                          - 'tests/**'
-
     lint:
         runs-on: ubuntu-latest
 
-        needs: [composer,changes]
-
-        if: ${{ needs.changes.outputs.lint == 'true' }}
-
         steps:
             -   name: Checkout
-                uses: actions/checkout@v4
+                uses: actions/checkout@v7
 
-            -   name: Cache composer dependencies
-                uses: actions/cache@v4
+            -   name: Install PHP
+                uses: shivammathur/setup-php@v2
                 with:
-                    key: composer-${{ hashFiles('composer.json') }}-${{ hashFiles('composer.lock') }}
-                    restore-keys: composer-
-                    path: vendor
+                    php-version: '8.2'
+                    coverage: none
 
-            -   name: PHP Code Sniffer
+            -   name: Install composer dependencies
+                run: composer update --no-interaction --no-progress --prefer-dist
+
+            -   name: Code style
                 run: make lint
 
     analyse:
         runs-on: ubuntu-latest
 
-        needs: [composer,changes]
-
-        if: ${{ needs.changes.outputs.analyse == 'true' }}
-
         steps:
             -   name: Checkout
-                uses: actions/checkout@v4
+                uses: actions/checkout@v7
 
-            -   name: Cache composer dependencies
-                uses: actions/cache@v4
+            -   name: Install PHP
+                uses: shivammathur/setup-php@v2
                 with:
-                    key: composer-${{ hashFiles('composer.json') }}-${{ hashFiles('composer.lock') }}
-                    restore-keys: composer-
-                    path: vendor
+                    php-version: '8.2'
+                    extensions: gd, imagick
+                    coverage: none
+
+            -   name: Install composer dependencies
+                run: composer update --no-interaction --no-progress --prefer-dist
 
             -   name: PHP Stan
                 run: make analyse
@@ -105,52 +53,49 @@ jobs:
     security:
         runs-on: ubuntu-latest
 
-        needs: [composer,changes]
-
         steps:
             -   name: Checkout
-                uses: actions/checkout@v4
+                uses: actions/checkout@v7
 
-            -   name: Cache composer dependencies
-                uses: actions/cache@v4
+            -   name: Install PHP
+                uses: shivammathur/setup-php@v2
                 with:
-                    key: composer-${{ hashFiles('composer.json') }}-${{ hashFiles('composer.lock') }}
-                    restore-keys: composer-
-                    path: vendor
+                    php-version: '8.2'
+                    coverage: none
+
+            -   name: Install composer dependencies
+                run: composer update --no-interaction --no-progress --prefer-dist
 
             -   name: Audit composer dependencies
-                uses: php-actions/composer@v6
-                with:
-                    interaction: no
-                    dev: yes
-                    php_version: "8.2"
-                    version: 2
-                    command: audit
+                run: composer audit
 
     test:
         runs-on: ubuntu-latest
 
-        needs: [composer,changes]
+        name: test (PHP ${{ matrix.php }}${{ matrix.dependencies == 'lowest' && ', lowest' || '' }})
 
-        if: ${{ needs.changes.outputs.tests == 'true' }}
+        strategy:
+            fail-fast: false
+            matrix:
+                php: ['8.2', '8.3', '8.4', '8.5']
+                dependencies: ['highest']
+                include:
+                    -   php: '8.2'
+                        dependencies: 'lowest'
 
         steps:
             -   name: Checkout
-                uses: actions/checkout@v4
+                uses: actions/checkout@v7
 
             -   name: Setup PHP with PCOV
                 uses: shivammathur/setup-php@v2
                 with:
-                    php-version: "8.2"
+                    php-version: ${{ matrix.php }}
                     extensions: gd, imagick, pcov
                     coverage: pcov
 
-            -   name: Cache composer dependencies
-                uses: actions/cache@v4
-                with:
-                    key: composer-${{ hashFiles('composer.json') }}-${{ hashFiles('composer.lock') }}
-                    restore-keys: composer-
-                    path: vendor
+            -   name: Install composer dependencies
+                run: composer update --no-interaction --no-progress --prefer-dist ${{ matrix.dependencies == 'lowest' && '--prefer-lowest --prefer-stable' || '' }}
 
             -   name: Run PHPUnit with coverage
                 run: make test
