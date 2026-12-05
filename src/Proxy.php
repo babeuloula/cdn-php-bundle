@@ -66,8 +66,11 @@ final class Proxy extends AbstractHandler
                 ],
             );
 
-            $newResponse = new Response($response->getContent());
-            $this->copyHeaders($response->getHeaders(), $newResponse);
+            // 304 is a 3xx: getContent() would throw, and there is no body to copy
+            $newResponse = Response::HTTP_NOT_MODIFIED === $response->getStatusCode()
+                ? new Response(null, Response::HTTP_NOT_MODIFIED)
+                : new Response($response->getContent());
+            $this->copyHeaders($response->getHeaders(false), $newResponse);
         } catch (\Throwable $e) {
             if ($this->fallbackHandler instanceof FallbackHandlerInterface) {
                 return $this->fallbackHandler->response($file, $options, $headers);
