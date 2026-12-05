@@ -137,6 +137,11 @@ BaBeuloula\CdnPhpBundle\FallbackHandler\InterventionImageFallbackHandler:
 BaBeuloula\CdnPhpBundle\FallbackHandler\FallbackHandlerInterface: '@BaBeuloula\CdnPhpBundle\FallbackHandler\InterventionImageFallbackHandler'
 ```
 
+Only files that start with a JPEG, PNG, GIF, WebP, AVIF or HEIC signature are decoded: a file disguised with an image
+extension (e.g. an uploaded `.jpg` holding SVG) gets a `FileNotFoundException`. With the Imagick driver, also restrict
+ImageMagick with a `policy.xml` (see `config/imagemagick/policy.xml` in
+[CDN PHP](https://github.com/babeuloula/cdn-php), loaded through `MAGICK_CONFIGURE_PATH`), or prefer the GD driver.
+
 Contributing
 ============
 

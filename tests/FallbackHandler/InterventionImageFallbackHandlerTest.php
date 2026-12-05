@@ -175,6 +175,24 @@ final class InterventionImageFallbackHandlerTest extends TestCase
     }
 
     #[RequiresPhpExtension('gd')]
+    public function testFileThatIsNotAnImageIsNeverDecoded(): void
+    {
+        $directory = sys_get_temp_dir() . '/cdn-php-bundle-' . uniqid();
+        mkdir($directory);
+        file_put_contents($directory . '/disguised.png', '<svg xmlns="http://www.w3.org/2000/svg"><image href="text:/etc/passwd"/></svg>');
+
+        $handler = new InterventionImageFallbackHandler(new \Intervention\Image\Drivers\Gd\Driver(), $directory, new ArrayAdapter());
+
+        try {
+            $this->expectException(FileNotFoundException::class);
+            $handler->response('disguised.png');
+        } finally {
+            unlink($directory . '/disguised.png');
+            rmdir($directory);
+        }
+    }
+
+    #[RequiresPhpExtension('gd')]
     public function testBothDimensionsUsesCover(): void
     {
         $driver = new \Intervention\Image\Drivers\Gd\Driver();
