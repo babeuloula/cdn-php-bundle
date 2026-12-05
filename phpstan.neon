@@ -17,3 +17,18 @@ parameters:
         jobSize: 20
         maximumNumberOfProcesses: 32
         minimumNumberOfJobsPerProcess: 2
+
+    ignoreErrors:
+        # Intervention Image 3 and 4 are both supported: only one API branch exists for the installed version
+        -
+            identifier: function.impossibleType
+            path: src/FallbackHandler/InterventionImageFallbackHandler.php
+            reportUnmatched: false
+        -
+            identifier: function.alreadyNarrowedType
+            path: src/FallbackHandler/InterventionImageFallbackHandler.php
+            reportUnmatched: false
+        -
+            identifier: method.notFound
+            path: src/FallbackHandler/InterventionImageFallbackHandler.php
+            reportUnmatched: false

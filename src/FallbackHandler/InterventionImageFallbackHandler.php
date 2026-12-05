@@ -16,9 +16,10 @@ namespace BaBeuloula\CdnPhpBundle\FallbackHandler;
 use BaBeuloula\CdnPhpBundle\AbstractHandler;
 use BaBeuloula\CdnPhpBundle\Exception\FileNotFoundException;
 use BaBeuloula\CdnPhpBundle\Options;
-use Intervention\Image\Exceptions\DecoderException;
 use Intervention\Image\ImageManager;
 use Intervention\Image\Interfaces\DriverInterface;
+use Intervention\Image\Interfaces\EncodedImageInterface;
+use Intervention\Image\Interfaces\ImageInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\Cache\ItemInterface;
@@ -56,10 +57,11 @@ final class InterventionImageFallbackHandler extends AbstractHandler implements 
         /** @var array{content: string, mimetype: string} $encodedImage */
         $encodedImage = $this->cache->get(
             $cacheKey,
-            function (ItemInterface $item) use ($options, $file, $headers): array {
+            function (ItemInterface $item) use ($options, $file, $formatKey): array {
                 try {
-                    $image = $this->imageManager->read($this->assetsPath . $file);
-                } catch (DecoderException $e) {
+                    $image = $this->decode($this->assetsPath . $file);
+                } catch (\Throwable $e) {
+                    // Missing file or not an image (the exception classes differ between Intervention Image 3 and 4)
                     throw new FileNotFoundException($file, previous: $e);
                 }
 
@@ -73,11 +75,7 @@ final class InterventionImageFallbackHandler extends AbstractHandler implements 
 
                 $item->expiresAfter($this->cacheLifetime);
 
-                $encodedImage = match (true) {
-                    $this->supportsAvif($headers) => $image->toAvif(),
-                    $this->supportsWebp($headers) => $image->toWebp(),
-                    default => $image->encodeByPath(),
-                };
+                $encodedImage = $this->encode($image, $formatKey, $this->assetsPath . $file);
 
                 return [
                     'content' => $encodedImage->toString(),
@@ -100,6 +98,33 @@ final class InterventionImageFallbackHandler extends AbstractHandler implements 
         $response->setMaxAge($this->cacheLifetime);
 
         return $response;
+    }
+
+    /**
+     * Intervention Image 4 renamed read() to decodePath().
+     */
+    private function decode(string $path): ImageInterface
+    {
+        if (true === method_exists($this->imageManager, 'decodePath')) {
+            return $this->imageManager->decodePath($path);
+        }
+
+        return $this->imageManager->read($path);
+    }
+
+    /**
+     * Intervention Image 4 renamed encodeByExtension() / encodeByPath() to encodeUsingFileExtension() /
+     * encodeUsingPath().
+     */
+    private function encode(ImageInterface $image, string $formatKey, string $path): EncodedImageInterface
+    {
+        if (true === method_exists($image, 'encodeUsingFileExtension')) {
+            return 'original' === $formatKey
+                ? $image->encodeUsingPath($path)
+                : $image->encodeUsingFileExtension($formatKey);
+        }
+
+        return 'original' === $formatKey ? $image->encodeByPath() : $image->encodeByExtension($formatKey);
     }
 
     /** @param array<string, mixed> $headers */
