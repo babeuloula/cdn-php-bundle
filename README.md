@@ -50,7 +50,9 @@ cdn_php:
                          # Required when proxy.encrypted_parameters is true.
         cdn_secret_key: null # Signs requests sent by Proxy to the CDN PHP service (app → CDN).
                              # Must match the SIGNATURE_SECRET environment variable set on the CDN PHP instance.
-                             # Algorithm: HMAC-SHA256(imageUrl:expires, cdn_secret_key).
+                             # Algorithm: HMAC-SHA256(imageUrl[?sorted parameters]:expires, cdn_secret_key),
+                             # the transformation parameters (w, h, fm…) are signed too. Requires a cdn-php version
+                             # that signs parameters (released after 0.13.0): older versions reject these signatures.
                              # Leave null if CDN PHP runs without SIGNATURE_SECRET.
         cdn_expires_ttl: 3600 # Validity window (in seconds) of CDN request signatures.
                               # `expires` is rounded to the end of the next window, so a signed CDN URL stays the

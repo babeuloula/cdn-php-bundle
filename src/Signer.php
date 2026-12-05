@@ -60,20 +60,27 @@ final class Signer
     /**
      * Generates expires + sig parameters for a CDN PHP request.
      *
-     * The CDN signs the source URL it resolves from the request path (`UriDecoder`), so the same URL is rebuilt here
-     * from `proxy.url` + file. `expires` is rounded to the end of the next TTL window: the CDN URL stays the same for
-     * a whole window, so caches in front of the CDN (e.g. Cloudflare) can serve it, and it is always valid for at
-     * least one TTL.
+     * The CDN signs the source URL it resolves from the request path (`UriDecoder`) and the query parameters, so the
+     * same payload is rebuilt here: `<source_url>:<expires>`, or `<source_url>?<parameters>:<expires>` with the
+     * parameters sorted by name and RFC 3986 encoded (cdn-php `UrlSigner::payload()`). `expires` is rounded to the end
+     * of the next TTL window: the CDN URL stays the same for a whole window, so caches in front of the CDN (e.g.
+     * Cloudflare) can serve it, and it is always valid for at least one TTL.
+     *
+     * @param array<string, mixed> $params query parameters sent to the CDN (w, h, fm, v, wu…)
      *
      * @return array{expires: int, sig: string}
      */
-    public function signCdnRequest(string $file): array
+    public function signCdnRequest(string $file, array $params = []): array
     {
         $ttl = max(1, $this->cdnExpiresTtl);
         $expires = (intdiv(time(), $ttl) + 2) * $ttl;
-        $sig = hash_hmac('sha256', $this->resolveSourceUrl($file) . ':' . $expires, (string) $this->cdnSecretKey);
 
-        return ['expires' => $expires, 'sig' => $sig];
+        unset($params['sig'], $params['expires'], $params['force'], $params['token']);
+        ksort($params, \SORT_STRING);
+        $query = http_build_query($params, '', '&', \PHP_QUERY_RFC3986);
+        $payload = $this->resolveSourceUrl($file) . ('' !== $query ? '?' . $query : '') . ':' . $expires;
+
+        return ['expires' => $expires, 'sig' => hash_hmac('sha256', $payload, (string) $this->cdnSecretKey)];
     }
 
     /**

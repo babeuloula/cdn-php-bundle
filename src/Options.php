@@ -74,7 +74,7 @@ final class Options
         return http_build_query($this->toArray($withSignature));
     }
 
-    /** @return array<int|string, mixed> */
+    /** @return array<string, mixed> */
     public function toArray(bool $withSignature = true): array
     {
         $options = [

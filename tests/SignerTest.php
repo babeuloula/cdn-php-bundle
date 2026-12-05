@@ -112,6 +112,18 @@ final class SignerTest extends TestCase
         static::assertSame($result, $signer->signCdnRequest('img.jpg'));
     }
 
+    public function testSignCdnRequestSignsTheParametersSortedAndEncoded(): void
+    {
+        $signer = new Signer(null, 'cdn-key', 3600, 'https://cdn.example.com/example.com/');
+        $result = $signer->signCdnRequest('img.jpg', ['w' => 300, 'fm' => 'webp', 'wu' => 'example.com/a b.png', 'sig' => 'ignored']);
+
+        // Same computation as cdn-php UrlSigner::payload()
+        static::assertSame(
+            hash_hmac('sha256', 'https://example.com/img.jpg?fm=webp&w=300&wu=example.com%2Fa%20b.png:' . $result['expires'], 'cdn-key'),
+            $result['sig'],
+        );
+    }
+
     public function testSignCdnRequestSignsTheSourceUrlResolvedFromTheProxyUrl(): void
     {
         $signer = new Signer(null, 'cdn-key', 3600, 'https://cdn.example.com/www.example.com/');
