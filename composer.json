@@ -22,15 +22,18 @@
     },
     "require": {
         "php": ">=8.2",
-        "symfony/cache": "^6.4|^7.4|^8.0",
+        "symfony/cache": "^6.4.53|^7.4.27|~8.1.15|^8.2.2",
         "symfony/config": "^6.4|^7.4|^8.0",
         "symfony/dependency-injection": "^6.4|^7.4|^8.0",
         "symfony/filesystem": "^6.4|^7.4|^8.0",
-        "symfony/http-client": "^6.4|^7.4|^8.0",
-        "symfony/http-foundation": "^6.4|^7.4|^8.0",
-        "symfony/http-kernel": "^6.4|^7.4|^8.0",
-        "symfony/routing": "^6.4|^7.4|^8.0",
+        "symfony/http-client": "^6.4.53|^7.4.27|~8.1.15|^8.2.2",
+        "symfony/http-foundation": "^6.4.53|^7.4.27|~8.1.15|^8.2.2",
+        "symfony/http-kernel": "^6.4.53|^7.4.27|~8.1.15|^8.2.2",
+        "symfony/routing": "^6.4.53|^7.4.27|~8.1.15|^8.2.2",
         "twig/twig": "^3.0"
+    },
+    "conflict": {
+        "symfony/error-handler": "<6.4.53|>=7.0,<7.4.27|>=8.0,<8.1.15|>=8.2,<8.2.2"
     },
     "require-dev": {
         "babeuloula/phpunit-coverage-checker": "^1.0",
